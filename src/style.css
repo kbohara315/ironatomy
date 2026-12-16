@@ -30,6 +30,7 @@ h2 { font: 800 18px/1.3 'Manrope Variable', sans-serif; letter-spacing: -.5px; m
 #viewport.classic { background: radial-gradient(ellipse at 45% 45%, #faf5ec 0%, #ede3da 61%, #dfd2c6 100%) }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab }
 canvas:active { cursor: grabbing!important }
+#stage canvas:focus-visible { outline: 0 } /* Focus only lands here after clearing a muscle. */
 #ground { pointer-events: none; position: absolute; transform: translate(-50%,-50%); border-radius: 50%; background: radial-gradient(ellipse, #5458603b, transparent 64%) }
 #ground::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1px solid #9ea4ae6b }
 #ground::before { content: ''; position: absolute; inset: -15% -5%; border-radius: 50%; border: 1px dashed #a8adb652 }
