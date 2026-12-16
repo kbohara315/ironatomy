@@ -36,12 +36,12 @@ Rejected: baking animations to files. It makes the solver 8x faster, but the sol
 |---|---|---|---|---|
 | T0 | Opus 5.5 (lead) | Repeatable measuring script; fix the viewer interface both builders code against | `tools/measure.mjs`, this file | - |
 | S1 | Sonnet 5.5 | Sheet shell: Drawer at low/half/full, player bar, previous/next, opens playing | `index.html`, `main.js`, `style.css`, `package.json` | T0 |
-| G1 | GPT-6.1 Sol | Same full-detail picture for less work: skip surfaces that are never visible, split loading by layer, remove Simplified | `model.js`, `viewer.js`, `studio.js`, `public/models`, `tools/` | T0 |
+| G1 | GPT-6.1 Terra | Same full-detail picture for less work: skip surfaces that are never visible, split loading by layer, remove Simplified | `model.js`, `viewer.js`, `studio.js`, `public/models`, `tools/` | T0 |
 | R1 | Opus 5.5 + GPT-6.3 Astra | Review S1 and G1 | read only | S1, G1 |
 | S2 | Sonnet 5.5 | Library and navigation: muscle tap filters, chips, search, remembered equipment, recents, link per exercise, back button | as S1 | R1 |
-| G2 | GPT-6.1 Sol | Move push-up, squat and curl to the shared clip format; delete the old path, its JSON files and special cases | `motion.js`, `solver.js`, `clips/`, `model.js`, `viewer.js`, `test/` | R1 |
-| G3 | GPT-6.1 Sol | Instant exercise switching: precompute camera framing | `viewer.js`, `model.js`, `clips/`, `tools/` | G2 |
-| G4 | GPT-6.1 Sol | Render small WebP pictures for all 219 exercises; offline cache | `public/thumbs`, `tools/`, `public/sw.js` | G2 |
+| G2 | GPT-6.1 Terra | Move push-up, squat and curl to the shared clip format; delete the old path, its JSON files and special cases | `motion.js`, `solver.js`, `clips/`, `model.js`, `viewer.js`, `test/` | R1 |
+| G3 | GPT-6.1 Terra | Instant exercise switching: precompute camera framing | `viewer.js`, `model.js`, `clips/`, `tools/` | G2 |
+| G4 | GPT-6.1 Terra | Render small WebP pictures for all 219 exercises; offline cache | `public/thumbs`, `tools/`, `public/sw.js` | G2 |
 | S3 | Sonnet 5.5 | Visual polish, desktop side panel, landscape, delete unused CSS | as S1 | S2, G4 |
 | R2 | Opus 5.5 + GPT-6.3 Astra | Final review of the whole branch | read only | all |
 | T1 | Opus 5.5 (lead) | Fix small findings, rerun measurements, final report | all | R2 |
