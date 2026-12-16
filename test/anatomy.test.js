@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs'
 import { Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { muscles, regions, names, surfaceRegion } from '../src/catalog.js'
+import { muscles, regions, names } from '../src/catalog.js'
 import { exercises, demos, groups, matchesExercise } from '../src/exercises.js'
 import { createHead } from '../src/model.js'
 import { poseRig } from '../src/motion.js'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-for (const model of ['anatomy','simple']) {
+for (const model of ['anatomy']) {
   test(model + ' includes every exercise target and supports the full motion set', async () => {
     const bytes = readFileSync('public/models/'+model+'.glb')
     const { scene } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
@@ -110,8 +110,3 @@ test('search combines name, impact zone and any required equipment', () => {
   assert.ok(!matchesExercise(exercises.squat,'press','',''))
 })
 
-test('the simplified lower back maps to the spinal extensors', () => {
-  const cell = Object.keys(regions).find(id=>regions[id] === 'thoracolumbar_fascia')
-  assert.equal(surfaceRegion(cell,'simplified'),'erector_spinae')
-  assert.equal(surfaceRegion(cell,'muscular'),'thoracolumbar_fascia')
-})

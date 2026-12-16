@@ -9,15 +9,25 @@ import { exercises } from '../src/exercises.js'
 import { createGear } from '../src/props.js'
 import { solve } from '../src/solver.js'
 
-const bytes = readFileSync('public/models/simple.glb')
+const bytes = readFileSync('public/models/anatomy.glb')
 const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   .parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
 const rig = {}
-let body
+const bodies = []
 scene.traverse(o => {
   if (o.isBone) rig[o.name] = o
-  if (o.isSkinnedMesh) body = o
+  if (o.isSkinnedMesh) bodies.push(o)
 })
+
+// Every eighth vertex of the dense model, about 20,000 points, finds the lowest point of the body.
+const lowest = () => {
+  const at = new Vector3()
+  let low = Infinity
+  for (const body of bodies) for (let i=0; i<body.geometry.attributes.position.count; i+=8) {
+    low = Math.min(low,body.getVertexPosition(i,at).applyMatrix4(body.matrixWorld).y)
+  }
+  return low
+}
 
 test('every exercise has an animation', () => {
   // These two are fetched from public/models instead.
@@ -50,9 +60,8 @@ for (const [id,clip] of Object.entries(clips)) if (clip.keys) {
       if (i === frames) assert.ok(now.every((p,j) => p.distanceTo(start[j]) < .002),id+' loops')
       if (i % 30 === 0) {
         scene.updateMatrixWorld(true)
-        body.skeleton.update()
-        body.computeBoundingBox()
-        assert.ok(body.boundingBox.min.y > -.035,`${id} sinks ${body.boundingBox.min.y.toFixed(3)} at ${(i/frames).toFixed(2)}`)
+        const low = lowest()
+        assert.ok(low > -.035,`${id} sinks ${low.toFixed(3)} at ${(i/frames).toFixed(2)}`)
       }
     }
     assert.ok(travel > .03,id+' moves')
