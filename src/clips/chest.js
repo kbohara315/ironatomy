@@ -28,13 +28,13 @@ export default {
     duration: 3.2, view: 50,
     props: [
       { kind:'tube', path:[[0,.02,-1.1],[0,1.6,-1.1]], r:.03 },
-      { kind:'line', path:[[0,1.3,-1.1],{ in:'chest', pos:[.2,1.3,-.1] },'handL'], material:'band', r:.008 },
-      { kind:'line', path:[[0,1.3,-1.1],{ in:'chest', pos:[-.2,1.3,-.1] },'handR'], material:'band', r:.008 },
+      { kind:'line', path:[[0,1.3,-1.1],{ in:'chest', pos:[.2,1.19,-.08] },'handL'], material:'band', r:.008 },
+      { kind:'line', path:[[0,1.3,-1.1],{ in:'chest', pos:[-.2,1.19,-.08] },'handR'], material:'band', r:.008 },
     ],
     base: {
       hips:[0,.84,.05], torso:[8,0,0],
       legL: { foot:[.12,0,.34], knee:[.1,.3,1] }, legR: { foot:[-.12,0,-.25], knee:[-.1,.3,1] },
-      arms: { hand:[.2,1.3,.2], elbow:[.5,-.6,-1], thumb:[-1,0,0] },
+      arms: { hand:[.28,1.26,.2], elbow:[1,-.4,-.6], thumb:[-1,0,0] },
     },
     keys: [[0,{}], [.4,{ arms:{ hand:[.12,1.32,.62] } }], [.5,{ arms:{ hand:[.12,1.32,.62] } }], [1,{}]],
   },

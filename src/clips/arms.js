@@ -1,6 +1,6 @@
-// Standing curl family: upper arms hang still, forearms fold forward (elbow hint points back).
+// Standing curl family: upper arms hang still just clear of the hips, forearms fold forward (elbow hint points back).
 const stand = { hips: [0, .884, .079], legs: { foot: [.13, 0, .078], knee: [.2, 0, 1], toeOut: 8 } };
-const curl = (twist, bend, dir = [0, -1, 0]) => ({ arms: { dir, bend, elbow: [0, 0, -1], twist } });
+const curl = (twist, bend, dir = [.22, -1, .06]) => ({ arms: { dir, bend, elbow: [0, 0, -1], twist } });
 const curlKeys = (twist, top, extra = {}) => [[0, {}], [.45, { ...curl(twist, top), ...extra }, 'out'], [.55, { ...curl(twist, top), ...extra }], [1, {}]];
 
 // Bench setup shared by the lying/bench exercises.
@@ -18,13 +18,13 @@ export default {
     duration: 3.4, view: 50,
     props: [{ kind: 'dumbbell', at: 'handL', rot: [0, 0, 0] }, { kind: 'dumbbell', at: 'handR' }],
     base: { ...stand, ...curl(0, 4) },
-    keys: curlKeys(0, 135),
+    keys: curlKeys(0, 112),
   },
   barbell_curl: {
     duration: 3.6, view: 50,
     props: [{ kind: 'barbell', at: 'hands', plate: .17 }],
     base: { ...stand, ...curl(0, 4) },
-    keys: curlKeys(0, 135),
+    keys: curlKeys(0, 125),
   },
   hammer_curl: {
     duration: 3.4, view: 50,
@@ -58,16 +58,16 @@ export default {
   cable_curl: {
     duration: 3.6, view: 50,
     props: [{ kind: 'tower', pos: [0, 0, .95], rot: [0, 180, 0], pulley: .25, height: 2 },
-      { kind: 'bar', at: 'hands', length: .45, r: .015 },
+      { kind: 'bar', at: 'hands', length: .7, r: .015 },
       { kind: 'line', path: [[0, .25, .95], 'hands'], r: .006, material: 'cable' }],
     base: { ...stand, ...curl(0, 8) },
-    keys: curlKeys(0, 135),
+    keys: curlKeys(0, 125),
   },
   band_curl: {
     duration: 3.6, view: 50,
-    props: [{ kind: 'line', path: ['handL', [.13, .02, .08], [-.13, .02, .08], 'handR'], r: .012, material: 'band' }],
+    props: [{ kind: 'line', path: ['handL', [.17, .02, .1], [-.17, .02, .1], 'handR'], r: .012, material: 'band' }],
     base: { ...stand, ...curl(0, 4) },
-    keys: curlKeys(0, 135),
+    keys: curlKeys(0, 125),
   },
   pushdown: {
     duration: 3.2, view: 55,
@@ -75,15 +75,16 @@ export default {
       { kind: 'line', path: [[0, 1.85, .5], 'hands'], r: .007, material: 'cable' },
       { kind: 'line', path: ['hands', 'handL'], r: .014, material: 'rope' },
       { kind: 'line', path: ['hands', 'handR'], r: .014, material: 'rope' }],
-    base: { ...stand, arms: { dir: [.03, -1, 0], bend: 95, elbow: [0, 0, -1], twist: 90 } },
-    keys: [[0, {}], [.45, { arms: { dir: [.1, -1, 0], bend: 4, elbow: [0, 0, -1], twist: 90 } }, 'out'],
-      [.52, { arms: { dir: [.1, -1, 0], bend: 4, elbow: [0, 0, -1], twist: 90 } }], [1, {}]],
+    base: { ...stand, arms: { dir: [.2, -1, .05], bend: 95, elbow: [.3, 0, -1], twist: 90 } },
+    keys: [[0, {}], [.45, { arms: { dir: [.2, -1, .05], bend: 4, elbow: [.3, 0, -1], twist: 90 } }, 'out'],
+      [.52, { arms: { dir: [.2, -1, .05], bend: 4, elbow: [.3, 0, -1], twist: 90 } }], [1, {}]],
   },
   extension: {
     duration: 4, view: 55,
     props: [{ kind: 'dumbbell', at: 'hands', rot: [0, 0, 90] }],
-    base: { ...stand, arms: { dir: [-.11, 1, 0], bend: 3, elbow: [.5, 0, .8], twist: 90 } },
-    keys: [[0, {}], [.5, { arms: { dir: [-.11, 1, 0], bend: 125, elbow: [.5, 0, .8], twist: 90 } }], [.58, { arms: { dir: [-.11, 1, 0], bend: 125, elbow: [.5, 0, .8], twist: 90 } }], [1, {}]],
+    base: { ...stand, arms: { hand: [.06, 1.88, 0], elbow: [.6, 0, .8], twist: 90 } },
+    keys: [[0, {}], [.25, { arms: { hand: [.06, 1.74, -.17], elbow: [.35, .6, .7] } }, 'in'], [.5, { arms: { hand: [.06, 1.5, -.2], elbow: [.2, 1, .3] } }, 'out'],
+      [.58, { arms: { hand: [.06, 1.5, -.2], elbow: [.2, 1, .3] } }], [.8, { arms: { hand: [.06, 1.74, -.17], elbow: [.35, .6, .7] } }, 'in'], [1, {}, 'out']],
   },
   skull_crusher: {
     duration: 3.6, view: 70,
@@ -95,11 +96,11 @@ export default {
     duration: 3.4, view: 80,
     props: [{ kind: 'dumbbell', at: 'handL' }, { kind: 'dumbbell', at: 'handR' }],
     base: {
-      hips: [0, .83, -.1], torso: [48, 0, 0], neck: [-25, 0, 0], legs: { foot: [.13, 0, .078], knee: [.2, 0, 1], toeOut: 8 },
-      arms: { in: 'world', dir: [.05, -.5, -.85], elbow: [0, .85, -.5], bend: 90, twist: 90 },
+      hips: [0, .83, -.1], torso: [55, 0, 0], neck: [-30, 0, 0], legs: { foot: [.13, 0, .078], knee: [.2, 0, 1], toeOut: 8 },
+      arms: { in: 'world', dir: [.36, -.4, -.85], elbow: [0, .9, -.42], bend: 90, twist: 90 },
     },
-    keys: [[0, {}], [.45, { arms: { in: 'world', dir: [.05, -.5, -.85], elbow: [0, .85, -.5], bend: 6, twist: 90 } }, 'out'],
-      [.55, { arms: { in: 'world', dir: [.05, -.5, -.85], elbow: [0, .85, -.5], bend: 6, twist: 90 } }], [1, {}]],
+    keys: [[0, {}], [.45, { arms: { in: 'world', dir: [.36, -.4, -.85], elbow: [0, .9, -.42], bend: 6, twist: 90 } }, 'out'],
+      [.55, { arms: { in: 'world', dir: [.36, -.4, -.85], elbow: [0, .9, -.42], bend: 6, twist: 90 } }], [1, {}]],
   },
   close_press: {
     duration: 3.2, view: 55,
@@ -112,7 +113,7 @@ export default {
     props: [],
     base: {
       ...plank(18), neck: [8, 0, 0],
-      arms: { hand: [.04, .035, .05], elbow: [1, 2, -.3], fingers: [-1.5, 0, 1], palm: [-.5, -1, 0], grip: 0 },
+      arms: { hand: [.07, .035, .05], elbow: [1, 2, -.3], fingers: [-1.5, 0, 1], palm: [-.5, -1, 0], grip: 0 },
       legs: { foot: [.08, .02, -1.36], knee: [0, -1, 0], heel: 60 },
     },
     keys: [[0, {}], [.5, { ...plank(4) }], [.58, { ...plank(4) }], [1, {}]],

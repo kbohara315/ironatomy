@@ -2,11 +2,11 @@
 const SUP = { hips:[0,.11,0], torso:[-90,0,0], legs:{ foot:[.1,0,.4], knee:[.1,1,.3] } }
 // Arms crossed over the chest, each fist on the opposite shoulder.
 const CROSS = {
-  armL: { in:'chest', hand:[-.1,1.36,.14], elbow:[.6,-.3,.8], twist:90, grip:.6 },
-  armR: { in:'chest', hand:[.1,1.33,.17], elbow:[-.6,-.3,.8], twist:90, grip:.6 },
+  armL: { in:'chest', hand:[-.09,1.36,.25], elbow:[.6,-.3,.8], twist:90, grip:.6 },
+  armR: { in:'chest', hand:[.09,1.28,.29], elbow:[-.6,-.3,.8], twist:90, grip:.6 },
 }
 // Fingertips behind the ears, elbows wide.
-const EARS = { arms:{ in:'head', hand:[.12,1.58,.0], elbow:[1,.4,-.3], twist:90, grip:.4 } }
+const EARS = { arms:{ in:'head', hand:[.12,1.58,.0], elbow:[1,.4,.1], twist:90, grip:.4 } }
 
 // Bicycle legs in hips space: knee drawn toward the chest, other leg reaching long and low.
 const TUCK_L = { dir:[.08,.55,.8], bend:115, knee:[0,.8,-.55] }, TUCK_R = { dir:[-.08,.55,.8], bend:115, knee:[0,.8,-.55] }
@@ -17,7 +17,7 @@ const KNEE_PLANK = { foot:[.08,.02,-.89], knee:[0,-1,0], heel:80 }
 
 // Lying on the left side, body along x (head toward +x), chest facing +z. Feet stay planted at the same
 // spot while the pelvis and trunk move, so each leg is solved from its hip joint to the fixed ankle.
-const ANKLE = { L:[-.83,.072], R:[-.82,.18] }
+const ANKLE = { L:[-.83,.115], R:[-.82,.22] }
 function sideLeg(hx, hy, roll, side) {
   const r = roll * Math.PI / 180, s = side === 'L' ? 1 : -1
   const dx = ANKLE[side][0] - (hx + s * .087 * Math.cos(r)), dy = ANKLE[side][1] - (hy - s * .087 * Math.sin(r))
@@ -29,7 +29,7 @@ function sideLeg(hx, hy, roll, side) {
 const sideKey = (hx, hy, roll) => ({ hips:[hx,hy,0], torso:[0,0,roll], legL:sideLeg(hx,hy,roll,'L'), legR:sideLeg(hx,hy,roll,'R') })
 
 // Pallof: both fists together at the sternum.
-const HOLD_L = { in:'chest', hand:[.035,1.28,.2], elbow:[.4,-1,-.3], twist:90 }, HOLD_R = { in:'chest', hand:[-.035,1.28,.2], elbow:[-.4,-1,-.3], twist:90 }
+const HOLD_L = { in:'chest', hand:[.045,1.26,.29], elbow:[.8,-1,-.3], twist:90 }, HOLD_R = { in:'chest', hand:[-.045,1.26,.29], elbow:[-.8,-1,-.3], twist:90 }
 
 // Ab wheel: knees stay planted at z -.2; the thigh swings forward through angle th from vertical, so the
 // hips, trunk pitch and the wheel (hands on the floor) roll out together. The shin lies on the floor.
@@ -67,8 +67,8 @@ export default {
       legs: { in:'hips', dir:[.08,0,1], bend:90, knee:[0,1,0] },
     },
     keys: [[0,{}],
-      [.45,{ hips:[0,.24,.0], torso:[-126,0,0], spine:[38,0,0], legs:{ dir:[.08,.5,.85], bend:105 } }],
-      [.52,{ hips:[0,.24,.0], torso:[-126,0,0], spine:[38,0,0], legs:{ dir:[.08,.5,.85], bend:105 } }],
+      [.45,{ hips:[0,.26,.0], torso:[-126,0,0], spine:[38,0,0], legs:{ dir:[.08,.5,.85], bend:105 } }],
+      [.52,{ hips:[0,.26,.0], torso:[-126,0,0], spine:[38,0,0], legs:{ dir:[.08,.5,.85], bend:105 } }],
       [1,{}]],
   },
   bicycle: {
@@ -146,11 +146,11 @@ export default {
   },
   russian_twist: {
     duration: 5.6, view: 40,
-    props: [{ kind:'ball', in:'chest', pos:[0,1.2,.36], r:.14 }],
+    props: [{ kind:'ball', in:'chest', pos:[0,1.2,.39], r:.14 }],
     base: {
       hips:[0,.1,0], torso:[-36,0,0], neck:[24,0,0], spine:[0,0,0],
-      armL: { in:'chest', hand:[.12,1.2,.33], elbow:[.8,-.4,-.2], fingers:[0,-.3,1], palm:[-1,0,0], grip:.2 },
-      armR: { in:'chest', hand:[-.12,1.2,.33], elbow:[-.8,-.4,-.2], fingers:[0,-.3,1], palm:[1,0,0], grip:.2 },
+      armL: { in:'chest', hand:[.12,1.2,.36], elbow:[.8,-.4,-.2], fingers:[0,-.3,1], palm:[-1,0,0], grip:.2 },
+      armR: { in:'chest', hand:[-.12,1.2,.36], elbow:[-.8,-.4,-.2], fingers:[0,-.3,1], palm:[1,0,0], grip:.2 },
       legs: { foot:[.1,0,.5], knee:[0,1,.2] },
     },
     keys: [[0,{}],
@@ -175,8 +175,8 @@ export default {
     },
     keys: [
       [0, { armL:HOLD_L, armR:HOLD_R }],
-      [.4, { armL:{ ...HOLD_L, hand:[.035,1.3,.62] }, armR:{ ...HOLD_R, hand:[-.035,1.3,.62] } }],
-      [.6, { armL:{ ...HOLD_L, hand:[.035,1.3,.62] }, armR:{ ...HOLD_R, hand:[-.035,1.3,.62] } }],
+      [.4, { armL:{ ...HOLD_L, hand:[.045,1.3,.62] }, armR:{ ...HOLD_R, hand:[-.045,1.3,.62] } }],
+      [.6, { armL:{ ...HOLD_L, hand:[.045,1.3,.62] }, armR:{ ...HOLD_R, hand:[-.045,1.3,.62] } }],
       [1, { armL:HOLD_L, armR:HOLD_R }],
     ],
   },

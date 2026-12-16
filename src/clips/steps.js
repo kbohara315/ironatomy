@@ -7,7 +7,7 @@ const alternate = (f) => [
   ...f(1).map(([u, p, e]) => [u * .5, p, e]),
   ...f(-1).filter(k => k[0] > 0).map(([u, p, e]) => [.5 + u * .5, p, e]),
 ]
-const HANG = { in:'hips', hand:[.23,.82,.09], elbow:[1,-.3,-.4], twist:90 }
+const HANG = { in:'hips', hand:[.31,.83,.09], elbow:[1,-.3,-.4], twist:90 }
 const HIPS_ARMS = { in:'hips', hand:[.2,.95,.07], elbow:[1,0,-.3], grip:.5, twist:60 }
 const DB = [{ kind:'dumbbell', at:'handL' }, { kind:'dumbbell', at:'handR' }]
 const FLAT = { fingers:[0,0,1], palm:[0,-1,0], grip:0, elbow:[.6,0,-1] }
@@ -242,13 +242,13 @@ export default {
     }
   })(),
   burpee: (() => {
-    const stand = { foot:[.14,0,.078], knee:[.3,0,1], toeOut:12 }
-    const palms = { in:'world', hand:[.22,.02,.4], twist:170, wrist:-80, grip:0, elbow:[.6,0,-1] }
-    const hang = { in:'hips', hand:[.22,.86,.1], elbow:[1,-.3,-.4], twist:90, wrist:0, grip:.4 }
+    const stand = { foot:[.12,0,.078], knee:[.12,0,1], toeOut:6 }
+    const palms = { in:'world', hand:[.27,.05,.4], twist:170, wrist:-80, grip:0, elbow:[.6,0,-1] }
+    const hang = { in:'hips', hand:[.28,.85,.1], elbow:[1,-.3,-.4], twist:90, wrist:0, grip:.4 }
     const air = (z, y, p = 90) => ({ foot:[.1,y,z], pitch:p, knee:[.1,-.3,1] })
     const toes = { foot:[.1,0,-.99], heel:50, knee:[.1,-1,0] }
     const plank = { hips:[0,.45,-.17], torso:[81,0,0], neck:[-30,0,0], arms: palms, legs: toes }
-    const squat = { hips:[0,.36,-.08], torso:[72,0,0], neck:[-25,0,0], arms: palms, legs: { ...stand, foot:[.16,0,.078] } }
+    const squat = { hips:[0,.36,-.08], torso:[72,0,0], neck:[-25,0,0], arms: palms, legs: { ...stand, foot:[.1,0,.078] } }
     const raise = (hand, elbow, extra = {}) => ({ in:'chest', hand, elbow, twist:90, wrist:0, grip:.4, ...extra })
     return {
       duration: 6, view: 60,
@@ -256,8 +256,8 @@ export default {
       base: { arms: hang, legs: stand },
       keys: [
         [0, {}],
-        [.05, { hips:[0,.72,-.03], torso:[12,0,0], arms:{ in:'world', hand:[.22,.8,.2], elbow:[1,-.3,-.4], twist:110, wrist:-10 } }],
-        [.1, { hips:[0,.5,-.1], torso:[40,0,0], neck:[-12,0,0], arms:{ in:'world', hand:[.22,.4,.34], elbow:[1,-.3,-.4], twist:140, wrist:-40 } }],
+        [.05, { hips:[0,.72,-.03], torso:[12,0,0], arms:{ in:'world', hand:[.3,.8,.2], elbow:[1,-.3,-.4], twist:110, wrist:-10 } }],
+        [.1, { hips:[0,.5,-.1], torso:[40,0,0], neck:[-12,0,0], arms:{ in:'world', hand:[.3,.4,.34], elbow:[1,-.3,-.4], twist:140, wrist:-40 } }],
         [.17, squat],
         [.3, { hips:[0,.46,-.17], torso:[84,0,0], neck:[-30,0,0], arms: palms, legs: air(-.5, .3) }, 'in'],
         [.36, plank, 'out'],
@@ -265,7 +265,7 @@ export default {
         [.5, plank],
         [.56, { hips:[0,.46,-.12], torso:[82,0,0], neck:[-30,0,0], arms: palms, legs: air(-.4, .3) }, 'in'],
         [.62, squat, 'out'],
-        [.68, { hips:[0,.78,.0], torso:[25,0,0], neck:[-10,0,0], arms:{ in:'world', hand:[.22,.75,.38], elbow:[.6,-.2,-1], twist:110, wrist:-10, grip:.3 } }],
+        [.68, { hips:[0,.78,.0], torso:[25,0,0], neck:[-10,0,0], arms:{ in:'world', hand:[.28,.75,.38], elbow:[.6,-.2,-1], twist:110, wrist:-10, grip:.3 } }],
         [.705, { hips:[0,.92,.04], torso:[8,0,0], arms: raise([.2,1.4,.5], [1,-.6,-.2]), legs: { foot:[.1,.06,.078], knee:[.1,0,1] } }],
         [.73, { hips:[0,1.08,.079], arms: raise([.13,1.96,.05], [1,0,-.3]), legs: { foot:[.1,.2,.078], knee:[.1,0,1] } }],
         [.765, { hips:[0,.95,.079], arms: raise([.65,1.55,.0], [0,-.3,-1]), legs: { foot:[.1,.1,.078], knee:[.1,0,1] } }],

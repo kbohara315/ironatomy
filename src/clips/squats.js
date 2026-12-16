@@ -148,8 +148,8 @@ const lyingBase = { in:'hips', dir:[.06,-1,.1], knee:[0,0,1], ankle:10 }
 const lyingCurl = {
   duration: 3.8, view: 60,
   props: [
-    { kind:'pad', pos:[0,.31,.2], size:[.36,.1,1.3] },
-    { kind:'box', pos:[0,.13,.2], size:[.12,.26,.9] },
+    { kind:'pad', pos:[0,.27,.2], size:[.36,.1,1.3] },
+    { kind:'box', pos:[0,.11,.2], size:[.12,.22,.9] },
     { kind:'box', pos:[0,.025,.2], size:[.5,.05,1.1] },
     ...rollerLever(-.02,.15,.43,-.44),
     ...[1,-1].map(x => ({ kind:'bar', pos:[x*.24,.5,.6], rot:[0,0,90], length:.2, r:.016 })),
@@ -160,7 +160,7 @@ const lyingCurl = {
 
 // ---- seated calf raise ----
 const calfKnee = .42
-const calfPose = (heel, pitch, kneeY) => ({ legs:{ foot:[.17,.12,calfKnee], knee:[.2,1,.3], heel, pitch, toeOut:8 }, props:{ kneepad:{ pos:[0,kneeY,.33] } } })
+const calfPose = (heel, pitch, kneeY) => ({ legs:{ foot:[.17,.12,calfKnee], knee:[.2,1,.3], heel, pitch, toeOut:8 }, arms:{ hand:[.14,kneeY+.06,.3] }, props:{ kneepad:{ pos:[0,kneeY,.33] } } })
 const calf = {
   duration: 3.2, view: 60,
   props: [
@@ -171,18 +171,18 @@ const calf = {
     { kind:'pad', id:'kneepad', pos:[0,.67,.33], size:[.56,.1,.22] },
     ...[1,-1].map(x => ({ kind:'line', r:.02, material:'frame', path:[{ id:'kneepad', pos:[x*.32,0,0] }, [x*.34,.9,-.25], [x*.34,.03,-.25]] })),
   ],
-  base: { hips:[0,.58,0], torso:[0,0,0], neck:[0,0,0], arms:{ in:'world', hand:[.14,.7,.26], elbow:[.6,-.2,-.8], fingers:[0,0,1], palm:[0,-1,0], grip:0 } },
+  base: { hips:[0,.58,0], torso:[0,0,0], neck:[0,0,0], arms:{ in:'world', hand:[.14,.73,.3], elbow:[.6,-.2,-.8], fingers:[0,0,1], palm:[0,-1,0], grip:0 } },
   keys: [[0,calfPose(0,-20,.67)], [.3,calfPose(40,0,.74)], [.42,calfPose(40,0,.74)], [1,calfPose(0,-20,.67)]],
 }
 
 // ---- jump squat ----
 const armsAt = (dir, hint, bend=12) => ({ dir, elbow:hint, bend })
 const jumpArms = {
-  down: armsAt([.1,-1,0],[0,0,-1],3),
-  back: armsAt([.1,-.75,-.65],[1,0,0],12),
-  fwd: armsAt([.1,-.2,1],[1,0,0],12),
+  down: armsAt([.22,-1,0],[0,0,-1],3),
+  back: armsAt([.4,-.75,-.65],[1,0,0],12),
+  fwd: armsAt([.2,-.2,1],[1,0,0],12),
   up: armsAt([.1,.9,.45],[1,0,0],10),
-  low: armsAt([.1,-.3,.95],[1,0,0],14),
+  low: armsAt([.2,-.3,.95],[1,0,0],14),
 }
 const stand = { legs:{ foot:[.15,0,.078], knee:[.4,0,1], toeOut:10 } }
 const jump = {
@@ -205,9 +205,9 @@ const jump = {
 export default {
   goblet: {
     duration: 3.2, view: 55,
-    props: [{ kind:'kettlebell', in:'chest', pos:[0,1.31,.29] }],
+    props: [{ kind:'kettlebell', in:'chest', pos:[0,1.31,.33] }],
     base: {
-      arms: { in:'chest', hand:[.06,1.27,.29], elbow:[.35,-1,-.1], twist:90 },
+      arms: { in:'chest', hand:[.06,1.27,.33], elbow:[.35,-1,-.1], twist:90 },
       legs: { foot:[.15,0,.078], knee:[.45,0,1], toeOut:10 },
     },
     keys: [[0,{}], [.45,{ hips:[0,.42,-.12], torso:[28,0,0], neck:[-20,0,0] }], [.55,{ hips:[0,.42,-.12], torso:[28,0,0], neck:[-20,0,0] }], [1,{}]],

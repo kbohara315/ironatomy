@@ -5,13 +5,13 @@ const stance = { foot: [.13, 0, .078], knee: [.2, 0, 1], toeOut: 8 };
 const dlMid = { hips: [0, .67, -.244], torso: [56, 0, 0], neck: [-25, 0, 0], ...bell(.47, .17) };
 const dlLow = { hips: [0, .55, -.3], torso: [66, 0, 0], neck: [-28, 0, 0], ...bell(.21, .17) };
 
-const sumoStance = { foot: [.36, 0, .078], knee: [.6, 0, 1], toeOut: 30 };
-const sumoLow = { hips: [0, .44, -.26], torso: [48, 0, 0], neck: [-28, 0, 0], ...bell(.21, .1, .17), legs: sumoStance };
-const sumoMid = { hips: [0, .62, -.22], torso: [40, 0, 0], neck: [-22, 0, 0], ...bell(.47, .1, .17), legs: sumoStance };
+const sumoStance = { foot: [.38, 0, .078], knee: [.8, 0, 1], toeOut: 34 };
+const sumoLow = { hips: [0, .44, -.26], torso: [48, 0, 0], neck: [-28, 0, 0], ...bell(.21, .1, .13), legs: sumoStance };
+const sumoMid = { hips: [0, .62, -.22], torso: [40, 0, 0], neck: [-22, 0, 0], ...bell(.47, .13, .13), legs: sumoStance };
 
 // Kettlebell held by both hands on the handle.
 const handle = (y, z, elbow = [1, -.2, -1]) => ({ arms: { hand: [.06, y, z], elbow, thumb: [-1, 0, 0] } });
-const kbStance = { foot: [.17, 0, .078], knee: [.2, 0, 1], toeOut: 8 };
+const kbStance = { foot: [.26, 0, .078], knee: [.5, 0, 1], toeOut: 20 };
 const kbLow = { hips: [0, .55, -.34], torso: [58, 0, 0], neck: [-28, 0, 0], ...handle(.27, .08), legs: kbStance };
 const kbMid = { hips: [0, .66, -.32], torso: [52, 0, 0], neck: [-24, 0, 0], ...handle(.5, .13), legs: kbStance };
 
@@ -28,23 +28,23 @@ const bridgeKeys = pose => [[0, {}], [.4, pose, 'out'], [.55, pose], [.95, {}, '
 
 // 45 degree back extension bench: hips fixed on the pad, ankles hooked under rollers, legs run down and back.
 const beFrame = [
-  { kind: 'pad', pos: [0, .71, .05], rot: [-45, 0, 0], size: [.4, .1, .32] },
+  { kind: 'pad', pos: [0, .62, -.04], rot: [-45, 0, 0], size: [.4, .1, .28] },
   { kind: 'roller', pos: [0, .39, -.63], length: .3, r: .04 }, { kind: 'roller', pos: [0, .5, -.52], length: .3, r: .04 },
   { kind: 'box', pos: [0, .27, -.64], rot: [-135, 0, 0], size: [.34, .03, .26] },
   ...[1, -1].flatMap(x => [
     { kind: 'tube', path: [[x * .24, .02, -.95], [x * .24, .02, .6]], r: .02 },
-    { kind: 'tube', path: [[x * .24, .02, -.8], [x * .24, .26, -.62], [x * .24, .56, -.06], [x * .24, .66, .03]], r: .02 },
-    { kind: 'tube', path: [[x * .24, .02, .5], [x * .24, .55, .12], [x * .24, .66, .03]], r: .02 }]),
+    { kind: 'tube', path: [[x * .24, .02, -.8], [x * .24, .26, -.62], [x * .24, .56, -.06], [x * .24, .6, -.05]], r: .02 },
+    { kind: 'tube', path: [[x * .24, .02, .5], [x * .24, .55, .12], [x * .24, .6, -.05]], r: .02 }]),
 ];
 const beBase = {
   hips: [0, .9, 0], torso: [45, 0, 0], neck: [0, 0, 0],
-  arms: { in: 'chest', hand: [-.07, 1.29, .13], elbow: [0, -1, .6], twist: 90 },
+  armL: { in: 'chest', hand: [-.09, 1.37, .24], elbow: [.6, -.5, .6], twist: 90 }, armR: { in: 'chest', hand: [.09, 1.27, .29], elbow: [-.6, -.5, .6], twist: 90 },
   legs: { foot: [.12, .285, -.615], knee: [.1, -1, .3], pitch: 45, toeOut: 4 },
 };
 
 // Kettlebell swing: arms stay straight, the bell is hiked between the thighs then floats out in line with the arms.
 const swArm = (dir, a) => ({ arms: { in: 'world', dir, bend: 0, elbow: [1, 0, 0], twist: 90 }, props: { kb: { rot: [a, 0, 0] } } });
-const swStance = { foot: [.24, 0, .078], knee: [.5, 0, 1], toeOut: 22 };
+const swStance = { foot: [.28, 0, .078], knee: [.6, 0, 1], toeOut: 22 };
 const swLow = { hips: [0, .62, -.25], torso: [60, 0, 0], neck: [-25, 0, 0], legs: swStance, ...swArm([-.04, -.8, -.5], 37) };
 const swHang = { hips: [0, .8, -.03], torso: [18, 0, 0], neck: [-12, 0, 0], legs: swStance, ...swArm([-.03, -.9, .4], -24) };
 const swTop = { hips: [0, .87, .1], torso: [-4, 0, 0], neck: [-3, 0, 0], legs: swStance, ...swArm([-.01, .02, .98], -91) };
@@ -62,13 +62,13 @@ export default {
   sumo_deadlift: {
     duration: 4.6, view: 130,
     props: [{ kind: 'barbell', at: 'hands', plate: .21 }],
-    base: { hips: [0, .83, .079], torso: [0, 0, 0], neck: [-5, 0, 0], ...bell(.8, .19, .15), legs: sumoStance },
+    base: { hips: [0, .83, .079], torso: [0, 0, 0], neck: [-5, 0, 0], ...bell(.8, .19, .13), legs: sumoStance },
     keys: [[0, {}], [.3, sumoMid, 'in'], [.48, sumoLow, 'out'], [.6, sumoLow], [.8, sumoMid, 'in'], [1, {}, 'out']],
   },
   kettlebell_deadlift: {
     duration: 4, view: 130,
     props: [{ kind: 'kettlebell', at: 'hands' }],
-    base: { hips: [0, .884, .079], torso: [0, 0, 0], neck: [-5, 0, 0], ...handle(.86, .24), legs: kbStance },
+    base: { hips: [0, .864, .079], torso: [0, 0, 0], neck: [-5, 0, 0], ...handle(.84, .24), legs: kbStance },
     keys: [[0, {}], [.3, kbMid, 'in'], [.48, kbLow, 'out'], [.6, kbLow], [.8, kbMid, 'in'], [1, {}, 'out']],
   },
   romanian: {

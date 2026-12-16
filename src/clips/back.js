@@ -107,8 +107,8 @@ export default {
 
   supported_row: (() => {
     // Prone on a 40 degree pad (rises toward +z); dumbbells hang beside it.
-    const hang = { in:'world', dir:[.1,-1,0], bend:4, elbow:[0,0,1], twist:90 };
-    const pull = { in:'world', dir:[.25,-.25,-1], bend:95, elbow:[.2,1,0], twist:90, protract:-18 };
+    const hang = { in:'world', dir:[.2,-1,0], bend:4, elbow:[.1,0,-1], twist:90 };
+    const pull = { in:'world', dir:[.75,-.25,-1], bend:80, elbow:[.1,1,0], twist:90, protract:-18 };
     const body = { hips:[0,.8,-.5], torso:[50,0,0], spine:[0,0,0], neck:[-38,0,0],
       legs:{ foot:[.14,.02,-.95], knee:[.1,-1,.2], heel:50 } };
     return {
