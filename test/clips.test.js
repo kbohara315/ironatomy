@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Quaternion, Vector3 } from 'three'
+import { Matrix4, Quaternion, Vector3, Vector4 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clips } from '../src/clips/index.js'
@@ -18,6 +18,32 @@ scene.traverse(o => {
   if (o.isBone) rig[o.name] = o
   if (o.isSkinnedMesh) bodies.push(o)
 })
+
+// A bone matrix is constant within a pose; Three otherwise multiplies it per vertex.
+for (const body of bodies) {
+  const original = body.applyBoneTransform.bind(body)
+  const matrices = body.skeleton.bones.map(() => new Matrix4())
+  const index = new Vector4(), weight = new Vector4(), base = new Vector4(), part = new Vector4()
+  body.prepareBounds = () => {
+    body.skeleton.bones.forEach((bone,i) => matrices[i].multiplyMatrices(bone.matrixWorld,body.skeleton.boneInverses[i]))
+  }
+  body.applyBoneTransform = (i,target) => {
+    index.fromBufferAttribute(body.geometry.attributes.skinIndex,i)
+    weight.fromBufferAttribute(body.geometry.attributes.skinWeight,i)
+    base.set(target.x,target.y,target.z,1).applyMatrix4(body.bindMatrix)
+    target.set(0,0,0)
+    for (let j=0; j<4; j++) if (weight.getComponent(j)) {
+      target.addScaledVector(part.copy(base).applyMatrix4(matrices[index.getComponent(j)]),weight.getComponent(j))
+    }
+    return target.applyMatrix4(body.bindMatrixInverse)
+  }
+  body.prepareBounds()
+  const position = body.geometry.attributes.position
+  for (const i of [0,Math.floor(position.count/2),position.count-1]) {
+    const p = new Vector3().fromBufferAttribute(position,i)
+    assert.ok(original(i,p.clone()).distanceTo(body.applyBoneTransform(i,p.clone())) < 1e-10)
+  }
+}
 
 test('every exercise has an animation', () => {
   // These two are fetched from public/models instead.
@@ -52,6 +78,7 @@ for (const [id,clip] of Object.entries(clips)) if (clip.keys) {
         scene.updateMatrixWorld(true)
         for (const body of bodies) {
           body.skeleton.update()
+          body.prepareBounds()
           body.computeBoundingBox()
           assert.ok(body.boundingBox.min.y > -.035,`${id} sinks ${body.boundingBox.min.y.toFixed(3)} at ${(i/frames).toFixed(2)}`)
         }

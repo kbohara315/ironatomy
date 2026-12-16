@@ -154,12 +154,17 @@ export function createViewer(select, viewChanged, framingChanged) {
     reframe()
   }
   new ResizeObserver(resize).observe(canvas.parentElement)
+  const fits = new WeakMap()
   function view(name,exercise,clip) {
     camera.zoom = 1
     frame = null
     if (clip?.keys) {
       floorPose = false
-      frame = fit(model.extent(clip),name === 'demo' ? T.MathUtils.degToRad(clip.view) : angle[name])
+      const azimuth = name === 'demo' ? T.MathUtils.degToRad(clip.view) : angle[name]
+      let views = fits.get(clip)
+      if (!views) fits.set(clip,views = new Map())
+      if (!views.has(azimuth)) views.set(azimuth,fit(model.extent(clip),azimuth))
+      frame = views.get(azimuth)
       center = frame.target.y
       controls.target.copy(frame.target)
       camera.position.copy(frame.position)

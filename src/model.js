@@ -226,9 +226,7 @@ export async function loadModel() {
     poseRig(bones, clip, progress, muscular)
   }
   // Points covering the body and equipment through a whole repetition.
-  const extents = new Map()
   function extent(clip) {
-    if (extents.has(clip)) return extents.get(clip)
     const points = [], box = new T.Box3()
     for (let t=0; t<=1; t+=1/12) {
       pose(clip,t)
@@ -242,7 +240,6 @@ export async function loadModel() {
         for (let i=0; i<8; i++) points.push(new T.Vector3(box[i&1?'max':'min'].x,box[i&2?'max':'min'].y,box[i&4?'max':'min'].z))
       }
     }
-    extents.set(clip,points)
     return points
   }
   return { group, palette, paint, pose, extent, need }

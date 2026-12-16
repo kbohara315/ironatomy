@@ -1,4 +1,5 @@
-// node tools/split-model.mjs /path/to/original/anatomy.glb
+// git show 8e9520b:public/models/anatomy.glb > /tmp/ironatomy-original.glb
+// node tools/split-model.mjs /tmp/ironatomy-original.glb
 // Lossless: retain decoded attribute bytes, triangle order, rig and asset attribution.
 import { readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'

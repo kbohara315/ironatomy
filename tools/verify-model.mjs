@@ -53,6 +53,41 @@ window.shot = async (id,mode,view,time,selected) => {
   for(let y=5;y<600;y+=15)for(let x=5;x<390;x+=13){const i=(y*390+x)*4;picks.push(pixels[i+3]?regions[pixels[i]+pixels[i+1]*256]??null:null)}
   return {image,picks,triangles}
 }
+window.retryCheck = async () => {
+  const fetchOriginal = window.fetch
+  let failed = false
+  window.fetch = (url,options) => {
+    if (!failed && String(url.url ?? url).includes('skeletal.glb')) {
+      failed = true
+      return Promise.resolve(new Response('',{status:503}))
+    }
+    return fetchOriginal(url,options)
+  }
+  try {
+    let rejected = false
+    try { await model.need('skeletal') } catch { rejected = true }
+    if (!failed || !rejected) throw Error('Expected skeletal load failure')
+    await model.need('skeletal')
+    model.paint('skeletal')
+    model.paint('muscular',exercises.deadlift)
+    const initial = model.palette.image.data.slice()
+    model.paint('muscular',exercises.deadlift,'biceps')
+    if (initial.every((v,i) => v === model.palette.image.data[i])) throw Error('Selection did not repaint')
+    const selected = model.palette.image.data.slice()
+    model.paint('muscular',exercises.deadlift,'biceps','erector_spinae')
+    if (selected.every((v,i) => v === model.palette.image.data[i])) throw Error('Hover did not repaint')
+    if (model.paint('muscular',exercises.deadlift,'biceps','erector_spinae') !== undefined) throw Error('Repeated paint was not skipped')
+    const viewer = createViewer(()=>{},()=>{},()=>{})
+    viewer.attach(model)
+    const extent = model.extent
+    let calls = 0
+    model.extent = clip => { calls++; return extent(clip) }
+    viewer.view('demo','bench_press',clips.bench_press)
+    viewer.view('demo','bench_press',clips.bench_press)
+    viewer.view('side','bench_press',clips.bench_press)
+    if (calls !== 2) throw Error('Camera fits were not cached by clip and view')
+  } finally { window.fetch = fetchOriginal }
+}
 window.benchmark = async () => {
   model.paint('muscular',exercises.bench_press)
   const time=(f,n)=>{const t=performance.now();for(let i=0;i<n;i++)f();return (performance.now()-t)/n}
@@ -100,9 +135,10 @@ try {
   // Exercise targets, direct selection and hover can all expose the spinal extensors.
   cases.push(['curl','muscular',Math.PI,.37,'erector_spinae'])
   const originals=[],report={renders:cases.length,maxChannelDifference:0,differingPixels:0,pickingPoints:0,pickingDifferences:0,benchmarks:[]}
-  for(let version=0;version<2;version++){
+  for(let version=process.env.G1_RETRY_ONLY ? 1 : 0;version<2;version++){
     await send('Page.navigate',{url:servers[version].resolvedUrls.local[0]+'__g1.html'})
     for(let i=0;!await run('window.ready').catch(()=>false);i++){if(i>300)throw Error('Fixture not ready');await wait(100)}
+    if (process.env.G1_RETRY_ONLY) { await run('window.retryCheck()'); console.log('skeletal load retry passed'); break }
     for(let n=0;n<cases.length;n++){
       const result=await run('window.shot(...'+JSON.stringify(cases[n])+')')
       if(!version){originals.push(result);continue}
