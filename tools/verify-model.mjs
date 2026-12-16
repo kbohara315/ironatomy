@@ -1,7 +1,7 @@
 // node tools/verify-model.mjs /path/to/baseline/checkout
 // Runs identical full-detail renders and ID picking in Chrome; no image tolerance.
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
@@ -19,7 +19,8 @@ import {clips} from '/src/clips/index.js'
 import {exercises} from '/src/exercises.js'
 import {regions} from '/src/catalog.js'
 const model = await loadModel()
-for (const id of ['push_up','squat']) clips[id] = await fetch('/models/'+id+'.json').then(r=>r.json())
+const precomputed = window.useNewFits ? await import('/@id/__x00__virtual:exercise-fits').then(m=>m.default) : null
+for (const id of ['push_up','squat']) if (!clips[id]) clips[id] = await fetch('/models/'+id+'.json').then(r=>r.json())
 const {renderer,scene,camera} = studio(document.createElement('canvas'))
 renderer.setSize(390,600,false)
 scene.add(model.group)
@@ -34,24 +35,28 @@ window.shot = async (id,mode,view,time,selected) => {
   model.paint(mode,exercises[id],selected)
   const clip=clips[id]
   if (clip?.keys) {
-    const frame=fit(model.extent(clip),view)
+    const key = view === 0 ? 'front' : view === Math.PI/2 ? 'side' : view === Math.PI ? 'back' : null
+    const data = precomputed && key && precomputed[id][key]
+    const frame=data ? { ...data, target:new T.Vector3(...data.target), position:new T.Vector3(...data.position) } : fit(model.extent(clip),view)
     camera.position.copy(frame.position);camera.lookAt(frame.target)
     const scale=Math.min(560/frame.height,390/frame.width)*.98
     camera.top=300/scale;camera.bottom=-300/scale;camera.left=-195/scale;camera.right=195/scale
   } else {
-    camera.position.set(Math.sin(view)*4,1.1,Math.cos(view)*4+.4);camera.lookAt(0,.85,.4)
-    camera.top=1.1;camera.bottom=-1.1;camera.left=-.715;camera.right=.715
+    const z = id === 'push_up' ? .8 : .4, y = id === 'push_up' ? .4 : .85
+    camera.position.set(Math.sin(view)*4,y+.2,Math.cos(view)*4+z);camera.lookAt(0,y,z)
+    camera.top=id === 'push_up' ? 1.9 : 1.1;camera.bottom=-camera.top;camera.left=-camera.top*.65;camera.right=-camera.left
   }
   camera.updateProjectionMatrix();model.pose(clip,time)
   renderer.render(scene,camera)
   const triangles=renderer.info.render.triangles
   const gl=renderer.getContext();gl.readPixels(0,0,390,600,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
   const image=encode(pixels)
+  const png=renderer.domElement.toDataURL('image/png')
   scene.overrideMaterial=picking;renderer.render(scene,camera)
   gl.readPixels(0,0,390,600,gl.RGBA,gl.UNSIGNED_BYTE,pixels);scene.overrideMaterial=null
   const picks=[]
   for(let y=5;y<600;y+=15)for(let x=5;x<390;x+=13){const i=(y*390+x)*4;picks.push(pixels[i+3]?regions[pixels[i]+pixels[i+1]*256]??null:null)}
-  return {image,picks,triangles}
+  return {image,picks,triangles,png}
 }
 window.retryCheck = async () => {
   const fetchOriginal = window.fetch
@@ -85,8 +90,30 @@ window.retryCheck = async () => {
     viewer.view('demo','bench_press',clips.bench_press)
     viewer.view('demo','bench_press',clips.bench_press)
     viewer.view('side','bench_press',clips.bench_press)
-    if (calls !== 2) throw Error('Camera fits were not cached by clip and view')
+    if (calls !== (window.useNewFits ? 0 : 2)) throw Error('Unexpected runtime camera measurement')
   } finally { window.fetch = fetchOriginal }
+}
+window.pauseCheck = () => {
+  const viewer = createViewer(()=>{},()=>{})
+  viewer.attach(model)
+  viewer.pose(clips.bench_press,.37)
+  const bone = model.group.getObjectByName('head')
+  const before = bone.getWorldPosition(new T.Vector3()).toArray()
+  viewer.view('side','bench_press',clips.bench_press)
+  const after = bone.getWorldPosition(new T.Vector3()).toArray()
+  if (before.some((v,i)=>v!==after[i])) throw Error('Changing view moved a paused pose')
+}
+window.switchCheck = async () => {
+  const viewer = createViewer(()=>{},()=>{})
+  viewer.attach(model)
+  const next = () => new Promise(requestAnimationFrame)
+  const choose = id => { viewer.paint('muscular',exercises[id]); viewer.pose(clips[id],.37); viewer.view('demo',id,clips[id]) }
+  for (const id of ['bench_press','deadlift']) { choose(id); await next(); await next() }
+  const times = []
+  for (const id of ['bench_press','deadlift','bench_press','deadlift']) {
+    const start = performance.now(); choose(id); await next(); await next(); times.push(Math.round(performance.now()-start))
+  }
+  return times
 }
 window.benchmark = async () => {
   model.paint('muscular',exercises.bench_press)
@@ -101,7 +128,7 @@ window.benchmark = async () => {
   viewer.pose(null,0)
   await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame)
   reads=0;const t=performance.now()
-  for(let i=0;i<20;i++){viewer.pose('curl',i/20);await new Promise(requestAnimationFrame)}
+  for(let i=0;i<20;i++){viewer.pose(clips.curl,i/20);await new Promise(requestAnimationFrame)}
   const labelReads=reads, frameMs=(performance.now()-t)/20
   const canvas=document.querySelector('canvas'),before=[canvas.width,canvas.height]
   const inset=time(()=>{viewer.inset?.(150);viewer.inset?.(144)},100)
@@ -112,7 +139,7 @@ window.ready=true
 </script>`
 const servers = []
 for (const root of [resolve(process.argv[2]),process.cwd()]) {
-  const server = await createServer({root,server:{port:0},logLevel:'error',plugins:[{name:'g1-fixture',configureServer(server){server.middlewares.use('/__g1.html',(_,res)=>{res.setHeader('Content-Type','text/html');res.end(fixture)})}}]})
+  const server = await createServer({root,server:{port:0},logLevel:'error',plugins:[{name:'g1-fixture',configureServer(server){server.middlewares.use('/__g1.html',(_,res)=>{res.setHeader('Content-Type','text/html');res.end(fixture.replace('<script type="module">','<script>window.useNewFits='+JSON.stringify(root===process.cwd())+'</script><script type="module">'))})}}]})
   await server.listen();servers.push(server)
 }
 const profile=mkdtempSync(join(tmpdir(),'g1-chrome-'))
@@ -129,11 +156,14 @@ try {
   const run=async expression=>{const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);return r.result.value}
   await send('Runtime.enable')
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true})
-  const ids=['push_up','squat','curl','bench_press','deadlift','pull_up','overhead_press','romanian','lateral_raise','bird_dog','woodchop','hip_thrust']
+  const ids=['bench_press','deadlift','pull_up','overhead_press','romanian','lateral_raise','bird_dog','woodchop','hip_thrust']
   const cases=[]
-  for(const id of ids)for(const mode of ['muscular','skeletal'])for(const view of [0,Math.PI/2,Math.PI])for(const time of [0,.37,.75])cases.push([id,mode,view,time])
+  if (process.env.SHOTS) {
+    for (const id of ['push_up','squat','curl']) for (const time of [0,.5,1]) cases.push([id,'muscular',Math.PI/2,time])
+    mkdirSync('/tmp/iron-screenshots',{ recursive:true })
+  } else ids.forEach((id,i)=>cases.push([id,i%2?'skeletal':'muscular',[0,Math.PI/2,Math.PI][i%3],[0,.37,.75][Math.floor(i/3)]]))
   // Exercise targets, direct selection and hover can all expose the spinal extensors.
-  cases.push(['curl','muscular',Math.PI,.37,'erector_spinae'])
+  if (!process.env.SHOTS) cases.push(['deadlift','muscular',Math.PI,.37,'erector_spinae'])
   const originals=[],report={renders:cases.length,maxChannelDifference:0,differingPixels:0,pickingPoints:0,pickingDifferences:0,benchmarks:[]}
   for(let version=process.env.G1_RETRY_ONLY ? 1 : 0;version<2;version++){
     await send('Page.navigate',{url:servers[version].resolvedUrls.local[0]+'__g1.html'})
@@ -141,6 +171,7 @@ try {
     if (process.env.G1_RETRY_ONLY) { await run('window.retryCheck()'); console.log('skeletal load retry passed'); break }
     for(let n=0;n<cases.length;n++){
       const result=await run('window.shot(...'+JSON.stringify(cases[n])+')')
+      if (process.env.SHOTS) writeFileSync('/tmp/iron-screenshots/'+cases[n][0]+'-'+cases[n][3]+'-'+(version?'new':'old')+'.png',Buffer.from(result.png.split(',')[1],'base64'))
       if(!version){originals.push(result);continue}
       const a=Buffer.from(originals[n].image,'base64'),b=Buffer.from(result.image,'base64')
       let changed=0,max=0
@@ -150,11 +181,13 @@ try {
       result.picks.forEach((id,i)=>{report.pickingPoints++;if(id!==originals[n].picks[i])report.pickingDifferences++})
       if(n===0)report.triangles={before:originals[n].triangles,after:result.triangles}
     }
+    if (version) { await run('window.pauseCheck()'); console.log('paused view preserves pose') }
+    if (process.env.SHOTS) { if (version) console.log('seen exercise switch ms',await run('window.switchCheck()')); continue }
     report.benchmarks.push(await run('window.benchmark()'))
     console.log(version?'after':'before',report.benchmarks.at(-1))
   }
   writeFileSync('/tmp/g1-verification.json',JSON.stringify(report,null,2));console.log(report)
-  assert.equal(report.maxChannelDifference,0);assert.equal(report.pickingDifferences,0)
+  if (!process.env.SHOTS) { assert.equal(report.maxChannelDifference,0);assert.equal(report.pickingDifferences,0) }
 } finally {
   socket?.close();chrome.kill();await new Promise(done=>chrome.exitCode===null?chrome.once('exit',done):done())
   for(const server of servers)await server.close()

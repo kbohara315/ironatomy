@@ -9,16 +9,23 @@ const materials = {
   pad: metal(0x4a4d57,.8,0), wood: metal(0xb59a78,.85,0), rope: metal(0x77706a,.95,0),
   band: metal(0x2f7f86,.6,0), cable: metal(0x2c2e33,.6),
 }
+const geometries = new Map()
+const geometry = (key, create) => {
+  let entry = geometries.get(key)
+  if (!entry) geometries.set(key,entry = { value:create(), refs:0 })
+  entry.refs++
+  return entry.value
+}
+const shape = (type, args, create) => geometry(type+JSON.stringify(args),create)
 const part = (geometry,material,x=0,y=0,z=0) => {
   const mesh = new T.Mesh(geometry,materials[material])
   mesh.position.set(x,y,z)
   return mesh
 }
-const box = (w,h,d,material='frame',x,y,z) => part(new T.BoxGeometry(w,h,d),material,x,y,z)
-const pad = (w,h,d,x,y,z) => part(new RoundedBoxGeometry(w,h,d,3,Math.min(w,h,d)*.38),'pad',x,y,z)
+const box = (w,h,d,material='frame',x,y,z) => part(shape('box',[w,h,d],() => new T.BoxGeometry(w,h,d)),material,x,y,z)
+const pad = (w,h,d,x,y,z) => part(shape('pad',[w,h,d],() => new RoundedBoxGeometry(w,h,d,3,Math.min(w,h,d)*.38)),'pad',x,y,z)
 const rod = (length,r,material='steel',x,y,z) => {
-  const geometry = new T.CylinderGeometry(r,r,length,20)
-  return part(geometry.rotateZ(Math.PI/2),material,x,y,z)
+  return part(shape('rod',[length,r],() => new T.CylinderGeometry(r,r,length,20).rotateZ(Math.PI/2)),material,x,y,z)
 }
 const up = new T.Vector3(0,1,0)
 function span(mesh, from, to) {
@@ -28,7 +35,7 @@ function span(mesh, from, to) {
   mesh.quaternion.setFromUnitVectors(up,along.normalize())
 }
 const between = (from,to,r,material) => {
-  const mesh = part(new T.CylinderGeometry(r,r,1,12),material)
+  const mesh = part(shape('between',[r],() => new T.CylinderGeometry(r,r,1,12)),material)
   span(mesh,new T.Vector3(...from),new T.Vector3(...to))
   return mesh
 }
@@ -48,18 +55,18 @@ const builders = {
   dumbbell: ({ r=.055 }) => [rod(.13,.014), ...[1,-1].flatMap(s => [rod(.062,r,'iron',s*.093),rod(.012,r*.72,'frame',s*.13)])],
   // The handle passes through the origin and the bell hangs below it.
   kettlebell({ r=.1 }) {
-    const handle = part(new T.TorusGeometry(.058,.014,12,32,Math.PI),'iron',0,-.058,0)
-    const body = part(new T.SphereGeometry(r,32,24),'iron',0,-.088-r*.75,0)
+    const handle = part(shape('handle',[],() => new T.TorusGeometry(.058,.014,12,32,Math.PI)),'iron',0,-.058,0)
+    const body = part(shape('sphere',[r,32,24],() => new T.SphereGeometry(r,32,24)),'iron',0,-.088-r*.75,0)
     body.scale.y = .94
     return [handle,body,rod(.004,r*.5,'steel',0,-.088-r*.75,r*.985).rotateY(Math.PI/2)]
   },
-  ball: ({ r=.14 }) => [part(new T.SphereGeometry(r,32,24),'pad'), part(new T.TorusGeometry(r,.003,8,48),'iron')],
+  ball: ({ r=.14 }) => [part(shape('sphere',[r,32,24],() => new T.SphereGeometry(r,32,24)),'pad'), part(shape('ring',[r],() => new T.TorusGeometry(r,.003,8,48)),'iron')],
   wheel: () => [rod(.34,.013), rod(.045,.09,'iron'), rod(.05,.06,'pad')],
   box: ({ size, material='frame' }) => [box(...size,material)],
   pad: ({ size }) => [pad(...size)],
   roller: ({ length=.4, r=.05 }) => [rod(length,r,'pad'), rod(length+.06,.012)],
   tube: ({ path, r=.02, material='frame' }) => path.slice(1).flatMap((p,i) => [
-    between(path[i],p,r,material), part(new T.SphereGeometry(r,12,10),material,...p)]),
+    between(path[i],p,r,material), part(shape('sphere',[r,12,10],() => new T.SphereGeometry(r,12,10)),material,...p)]),
   // Origin on the floor beneath the hinge. The back pad runs toward -z and rises with incline; the seat runs toward +z.
   bench({ top=.42, length=.85, seat=.34, incline=0, width=.27 }) {
     const back = new T.Group()
@@ -88,7 +95,7 @@ const builders = {
       rod(height-.1,.008).rotateZ(Math.PI/2).translateX(height/2).translateY(-s*.085).translateZ(-.14)]),
     box(.3,.05,.34,'frame',0,.025,-.14), box(.3,.05,.07,'frame',0,height-.025,-.14),
     ...Array.from({length:8},(_,i) => box(.2,.042,.07,'iron',0,.09+i*.047,-.14)),
-    box(.05,.05,.11,'frame',0,pulley,-.08), part(new T.CylinderGeometry(.035,.035,.018,24).rotateZ(Math.PI/2),'iron',0,pulley,0),
+    box(.05,.05,.11,'frame',0,pulley,-.08), part(shape('pulley',[],() => new T.CylinderGeometry(.035,.035,.018,24).rotateZ(Math.PI/2)),'iron',0,pulley,0),
   ],
   pullup: ({ height=2.1, width=1.15 }) => [rod(width,.015,'steel',0,height), ...[1,-1].flatMap(s => [
     box(.06,height+.04,.06,'frame',s*width/2,height/2), box(.07,.04,.6,'frame',s*width/2,.02)])],
@@ -114,7 +121,7 @@ export function createGear(props = []) {
     const object = new T.Group()
     if (spec.kind === 'line') {
       const { r=.005, material='cable' } = spec
-      for (let i=1; i<spec.path.length; i++) object.add(part(new T.CylinderGeometry(r,r,1,10),material))
+      for (let i=1; i<spec.path.length; i++) object.add(part(shape('line',[r],() => new T.CylinderGeometry(r,r,1,10)),material))
     } else object.add(...builders[spec.kind](spec))
     group.add(object)
     items.push({ spec, object })
@@ -161,7 +168,14 @@ export function createGear(props = []) {
     },
     dispose() {
       group.removeFromParent()
-      group.traverse(o => o.geometry?.dispose())
+      group.traverse(o => {
+        if (!o.geometry || o === shadow) return
+        for (const [key,entry] of geometries) if (entry.value === o.geometry) {
+          if (!--entry.refs) { entry.value.dispose(); geometries.delete(key) }
+          break
+        }
+      })
+      shadow.geometry.dispose()
       shadow.material.dispose()
     },
   }

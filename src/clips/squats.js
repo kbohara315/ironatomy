@@ -247,6 +247,11 @@ const calfPress = a => {
 }
 
 export default {
+  squat: {
+    duration:3.2, view:58, props:[],
+    base:{ arms:{ in:'world', dir:[.1,-.2,1], bend:0, elbow:[0,-1,0], twist:170, grip:0 }, legs:{ foot:[.15,0,.078], knee:[.45,0,1], toeOut:10 } },
+    keys:[[0,{}], [.45,{ hips:[0,.42,-.12], torso:[28,0,0], neck:[-20,0,0] }], [.55,{ hips:[0,.42,-.12], torso:[28,0,0], neck:[-20,0,0] }], [1,{}]],
+  },
   goblet: {
     duration: 3.2, view: 55,
     props: [{ kind:'kettlebell', in:'chest', pos:[0,1.31,.33] }],

@@ -38,6 +38,17 @@ const deck = angle => {
 }
 
 export default {
+  // Legs stay locked straight, and the upper arms stop level with the back.
+  // Legs stay locked straight, and the upper arms stop level with the back.
+  // Legs stay locked straight, and the upper arms stop level with the back.
+  push_up: {
+    duration:3, view:66, props:[],
+    base:{
+      hips:[0,.391,-.078], torso:[71.5,0,0], legs:{ ...toes, foot:[.071,0,-.95] },
+      arms:{ ...palms, hand:[.258,.035,.465], elbow:[.25,.4,-1] },
+    },
+    keys:lower({ hips:[0,.304,-.054], torso:[77.6,0,0] }),
+  },
   bench_press: {
     duration: 3, view: 70,
     props: [{ kind:'bench', pos:[0,0,-.1], length:.95, seat:.3 }, { kind:'rack', pos:[0,0,-.95], hook:1.02, height:1.2 }, { kind:'barbell', at:'hands' }],
