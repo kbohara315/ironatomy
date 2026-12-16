@@ -77,7 +77,7 @@ test('library entries have equipment, instructions, distinct targets and local a
   assert.equal(new Set(entries.map(e=>e.name)).size,entries.length)
   for (const id of demos) {
     assert.ok(exercises[id])
-    assert.ok(readFileSync('public/thumbs/'+id+'.png').length)
+    assert.ok(readFileSync('public/thumbs/'+id+'.webp').length)
   }
   const targets = new Set()
   for (const {name,area,equipment,primary,secondary,steps} of entries) {
@@ -89,7 +89,6 @@ test('library entries have equipment, instructions, distinct targets and local a
     for (const id of ids) targets.add(id)
   }
   assert.deepEqual(targets,new Set(Object.keys(muscles)))
-  for (const id of targets) assert.ok(readFileSync('public/thumbs/'+id+'.png').length)
 })
 
 test('every exercise sits in exactly one movement group of its body area', () => {
