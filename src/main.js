@@ -35,7 +35,7 @@ let sheetHeight
 function snaps() {
   sheetHeight = innerHeight - (wide.matches ? 0 : 56 + parseFloat(probe.paddingTop))
   root.setProperty('--h', sheetHeight + 'px')
-  drawer.setAttribute('snap-points', wide.matches ? '1' : `${132 + parseFloat(probe.paddingBottom)}px,0.5,1`)
+  drawer.setAttribute('snap-points', wide.matches ? '1' : `${116 + parseFloat(probe.paddingBottom)}px,0.5,1`)
 }
 snaps()
 
@@ -73,6 +73,7 @@ function deselect() {
   selected = null
   repaint()
 }
+$('#targets').onclick = e => e.target.closest('button') && select(e.target.closest('button').dataset.id, true)
 $('#selection button').onclick = () => { select(null); $('canvas').focus() }
 // Choosing a label rebuilds the labels, so move focus to the description.
 $('#annotations').onclick = () => $('#selection button').focus()
@@ -81,14 +82,8 @@ const seconds = () => clips[active]?.duration ?? 3
 function showExercise() {
   const exercise = exercises[active]
   $('#name').textContent = exercise.name
-  $('#targets').replaceChildren(...['primary', 'secondary'].flatMap(role => exercise[role].map(id => {
-    const button = document.createElement('button')
-    button.className = role
-    button.dataset.id = id
-    button.innerHTML = `<strong>${muscles[id][0]}</strong><small>${role === 'primary' ? 'Primary' : 'Secondary'} · ${muscles[id][1]}</small>`
-    button.onclick = () => select(id, true)
-    return button
-  })))
+  $('#targets').innerHTML = ['primary', 'secondary'].flatMap(role => exercise[role].map(id =>
+    `<button class="${role}" data-id="${id}"><strong>${muscles[id][0]}</strong><small>${role === 'primary' ? 'Primary' : 'Secondary'} · ${muscles[id][1]}</small></button>`)).join('')
   $('#steps').innerHTML = exercise.steps.map(step => `<li>${step}</li>`).join('')
 }
 function markCurrent() {
@@ -117,7 +112,7 @@ function renderList(more = false) {
   const found = sections({ area: tab, muscle, recent }, gear)
   ids = found.flatMap(([, members]) => members)
   let room = limit
-  if (!more) results.scrollTop = 0 // before the swap, so no layout is forced
+  if (!more) results.scrollTop = $('ui-drawer-content').scrollTop = 0 // before the swap, so no layout is forced; the panel itself scrolls on short screens
   results.replaceChildren(...found.flatMap(([heading, members]) => {
     const page = members.slice(0, Math.max(room, 0))
     room -= page.length

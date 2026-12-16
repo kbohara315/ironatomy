@@ -18,8 +18,8 @@
     </div>
     <div class="top">
       <img src="/mark.svg" alt="Ironatomy">
+      <strong aria-hidden="true">Ironatomy</strong>
       <ui-segmented-control id="layers" aria-label="Anatomy layer" default-value="muscular" disabled>
-        <ui-segmented-control-indicator></ui-segmented-control-indicator>
         <ui-segmented-control-item value="muscular">Muscular</ui-segmented-control-item>
         <ui-segmented-control-item value="skeletal">Skeletal</ui-segmented-control-item>
       </ui-segmented-control>
@@ -42,14 +42,11 @@
       <div><strong></strong><p></p></div>
       <button aria-label="Clear selection"><i data-icon="close"></i></button>
     </div>
-    <div id="camera-row">
-      <ui-segmented-control id="views" aria-label="Camera view" default-value="front">
-        <ui-segmented-control-indicator></ui-segmented-control-indicator>
-        <ui-segmented-control-item value="front">Front</ui-segmented-control-item>
-        <ui-segmented-control-item value="side">Side</ui-segmented-control-item>
-        <ui-segmented-control-item value="back">Back</ui-segmented-control-item>
-      </ui-segmented-control>
-    </div>
+    <ui-segmented-control id="views" aria-label="Camera view" default-value="front">
+      <ui-segmented-control-item value="front">Front</ui-segmented-control-item>
+      <ui-segmented-control-item value="side">Side</ui-segmented-control-item>
+      <ui-segmented-control-item value="back">Back</ui-segmented-control-item>
+    </ui-segmented-control>
   </main>
 
   <ui-drawer open dismissible="false" modal-above="1" expand-on-scroll="false" snap-points="132px,0.5,1" default-snap-point="0.5">
