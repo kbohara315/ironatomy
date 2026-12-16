@@ -82,3 +82,5 @@ G2 and G3 are done. Measured with `GPU=1` (Intel UHD 620, 4x CPU slowdown, three
 | Download | 2,357 KB | 1,855 KB |
 
 Earlier numbers used software 3D, which hid the gains in slow drawing.
+
+S2 is done. App code is 1,921 lines: S2 added features (muscle filter, typo-tolerant search, recents, links, share). S3 should remove more than it adds.
