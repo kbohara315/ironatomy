@@ -1,6 +1,6 @@
-# Kinetix
+# Ironatomy
 
-A static Three.js anatomy and exercise viewer. Run `npm ci` and `npm run dev` with a current Node.js LTS release. Use `npm test` to check the meshes and motion tracks. Use `npm run build` to produce the static site in `dist/` and `npm run preview` to serve that build locally.
+A static Three.js anatomy and exercise viewer. Run `npm ci` and `npm run dev` with a current Node.js LTS release. Use `npm test` to check the meshes and motion tracks. Use `npm run build` to produce the static site in `dist/` and `npm run preview` to serve that build locally. Every push to `main` is tested and deployed to GitHub Pages by `.github/workflows/pages.yml`; asset paths are relative so the site works from a sub-path.
 
 The browser needs WebGL 2. All meshes, exercise tracks, thumbnails and fonts are local. The viewer renders on demand while idle.
 

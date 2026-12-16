@@ -8,7 +8,7 @@ import { regions, surfaceRegion } from './catalog.js'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const down = new T.Vector3(0,-1,0)
-const load = name => loader.loadAsync('/models/' + name + '.glb').then(gltf => gltf.scene)
+const load = name => loader.loadAsync('models/' + name + '.glb').then(gltf => gltf.scene)
 
 export function createHead(palette) {
   const geometry = new T.SphereGeometry(1, 64, 48)

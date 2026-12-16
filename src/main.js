@@ -55,7 +55,7 @@ function target(id,thumbnail) {
   button.className = 'target'
   button.dataset.id = id
   const [name,area] = muscles[id]
-  button.innerHTML = (thumbnail ? `<img alt="" src="/thumbs/${id}.png">` : '') +
+  button.innerHTML = (thumbnail ? `<img alt="" src="thumbs/${id}.png">` : '') +
     `<span>${name}<small>${area}</small></span>`
   button.append(createElement(ChevronRight))
   button.onclick = () => select(id,true)
@@ -158,7 +158,7 @@ function exerciseCard(id, filterMuscle) {
   card.className = 'exercise-card'
   card.dataset.id = id
   const demo = demos.includes(id)
-  card.innerHTML = `<img loading="lazy" alt="" src="/thumbs/${demo ? id : primary[0]}.png">
+  card.innerHTML = `<img loading="lazy" alt="" src="thumbs/${demo ? id : primary[0]}.png">
     <span><strong>${name}</strong><small>${area} · ${primary.map(key=>muscles[key][0]).join(', ')}</small>
     <small class="gear">${equipment.join(' + ')}</small></span>`
   const gear = equipment[0]
@@ -205,7 +205,7 @@ for (const id of demos) {
   const button = document.createElement('button')
   button.className = 'option'
   button.dataset.id = id
-  button.innerHTML = `<img src="/thumbs/${id}.png" alt=""><span>${exercise.name}<small>${exercise.area} · ${exercise.equipment.join(' + ')}</small></span>`
+  button.innerHTML = `<img src="thumbs/${id}.png" alt=""><span>${exercise.name}<small>${exercise.area} · ${exercise.equipment.join(' + ')}</small></span>`
   button.append(createElement(Check))
   button.onclick = ()=>choose(id)
   $('#options').append(button)
@@ -394,7 +394,7 @@ async function init() {
   }
   try {
     await Promise.all([model.loadSimple(), ...['push_up','squat'].map(async id=>{
-      const response = await fetch('/models/'+id+'.json')
+      const response = await fetch('models/'+id+'.json')
       if (!response.ok) throw Error('Missing exercise motion')
       clips[id] = await response.json()
     })])
