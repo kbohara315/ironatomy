@@ -84,3 +84,15 @@ G2 and G3 are done. Measured with `GPU=1` (Intel UHD 620, 4x CPU slowdown, three
 Earlier numbers used software 3D, which hid the gains in slow drawing.
 
 S2 is done. App code is 1,921 lines: S2 added features (muscle filter, typo-tolerant search, recents, links, share). S3 should remove more than it adds.
+
+## Final measurements before R2 (GPU=1, idle machine, three runs each)
+
+| Metric | Original | Now |
+|---|---|---|
+| Open the library / switch body area | 202 to 231 ms | 22 to 25 ms |
+| First exercise picked, until drawn | 360 to 398 ms | 96 to 114 ms |
+| Later exercises, until drawn | 151 to 208 ms | 37 to 47 ms |
+| Download until play works | 2,357 KB | 1,868 KB |
+| Repeat visit | not cached beyond host defaults | 0 KB |
+
+S1, S2, S3 and G1 to G4 are merged. The earlier `firstFrameMs` also switched body area in the same instant, which no person does.

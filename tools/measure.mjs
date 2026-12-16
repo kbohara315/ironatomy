@@ -8,13 +8,13 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { preview } from 'vite'
 
-// Keep these in step with the interface. The sheet is always present, so "open" switches to the
-// biggest body area (Legs, 39 exercises). Picking an exercise (bench press, as in the baseline) plays it, so
-// there is no separate play step; the pick also includes switching back to the Chest list.
+// Keep these in step with the interface. The list is always present, so "open" switches to the biggest
+// body area (Legs). Picking an exercise plays it, so there is no separate play step.
 const ui = {
   open: `document.querySelector('ui-toggle[value=Legs] button').click()`,
   list: '#results',
-  pick: `document.querySelector('ui-toggle[value=Chest] button').click(); [...document.querySelectorAll('#results .exercise-card')].find(b => b.dataset.id === 'bench_press').click()`,
+  back: `document.querySelector('ui-toggle[value=Chest] button').click()`,
+  pick: id => `[...document.querySelectorAll('#results .exercise-card')].find(b => b.dataset.id === '${id}').click()`,
   play: ``,
   ready: `!document.querySelector('#play').disabled`,
 }
@@ -75,16 +75,24 @@ try {
   report.framesPerSecond = await run(`new Promise(done => { const start = performance.now(); let n = 0; const tick = now => { n++; now-start < 3000 ? requestAnimationFrame(tick) : done(Math.round(n/3)) }; requestAnimationFrame(tick) })`)
   report.openMs = await time(ui.open)
   report.listElements = await run(`document.querySelectorAll('${ui.list} *').length`)
-  // From the tap until the frame after the new exercise is first drawn, including shader work.
-  Object.assign(report,await run(`(async () => {
+  // From the tap until the frame after the new exercise is first drawn. The first pick also prepares
+  // graphics code and equipment; the later picks show everyday use.
+  const pick = id => run(`(async () => {
     const start = performance.now(), before = window.drawn;
-    ${ui.pick}; ${ui.play}
-    const pickAndPlayMs = Math.round(performance.now()-start)
+    ${ui.pick(id)}; ${ui.play}
     const next = () => new Promise(requestAnimationFrame)
     do await next(); while (window.drawn === before)
     await next()
-    return { pickAndPlayMs, firstFrameMs:Math.round(performance.now()-start) }
-  })()`))
+    return Math.round(performance.now()-start)
+  })()`)
+  await run(ui.back)
+  await wait(1000)
+  report.firstPickMs = await pick('bench_press')
+  report.laterPicksMs = []
+  for (const id of ['dumbbell_press','incline_press','fly']) {
+    await wait(1000)
+    report.laterPicksMs.push(await pick(id))
+  }
   console.log(report)
 } finally {
   chrome.kill()
