@@ -1,3 +1,4 @@
+import { fuzzyScore } from '@ui-sdk/core/text-match'
 import { muscles } from './catalog.js'
 
 function movement(name, area, equipment, primary, secondary, ...steps) {
@@ -739,17 +740,45 @@ for (const families of Object.values(groups)) for (const [group, ids] of Object.
 export const demos = ['push_up','squat','curl']
 
 const aliases = { lats:'latissimus', abs:'abdominis', rdl:'romanian', delts:'deltoid', calf:'calves' }
-const normalize = text => text.toLowerCase().replace(/[-_ ]/g, '')
+const split = text => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+// True when one missing, extra, wrong or swapped letter turns a into b.
+function typo(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  return i === a.length && i === b.length || a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1) ||
+    a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2)
+}
+function wordScore(word, term) {
+  if (term.startsWith(word)) return 1
+  if (term.includes(word)) return .8
+  if (word.length < 3) return 0
+  return fuzzyScore(term, word) || (word.length > 3 && [-1, 0, 1].some(d => typo(word, term.slice(0, word.length + d))) ? .3 : 0)
+}
+const termCache = new WeakMap()
+function termsOf(exercise) {
+  if (!termCache.has(exercise)) {
+    const { name, area, group, equipment, primary, secondary } = exercise
+    const weigh = (texts, weight) => texts.flatMap(split).map(word => [word, weight])
+    termCache.set(exercise, [...weigh([name, split(name).join('')], 1),
+      ...weigh([area, group, ...equipment, ...[...primary, ...secondary].flatMap(id => [id, ...muscles[id].slice(0, 2)])], .7)])
+  }
+  return termCache.get(exercise)
+}
+// 0 means no match. Every word must match something, in any order, and typos count a little.
+export function searchScore(exercise, query) {
+  const terms = termsOf(exercise), words = split(query)
+  let total = 0
+  for (const raw of words) {
+    const word = aliases[raw] ?? raw
+    const best = Math.max(...terms.map(([term, weight]) => wordScore(word, term) * weight))
+    if (!best) return 0
+    total += best
+  }
+  return words.length ? total : 1
+}
 export function matchesExercise(exercise, query, zone, gear) {
-  const { name, area, group, equipment, primary, secondary } = exercise
-  const targets = [...primary, ...secondary]
-  if (gear && !equipment.includes(gear)) return false
-  if (zone && area !== zone && !targets.includes(zone)) return false
-  if (!query.trim()) return true
-  const terms = [name, area, group, ...equipment, ...targets.flatMap(id => [id, ...muscles[id].slice(0,2)])].map(normalize)
-  return query.trim().toLowerCase().split(/\s+/).every(word => {
-    const term = normalize(word)
-    const alternate = aliases[word] ?? (term.length > 3 ? term.replace(/s$/, '') : term)
-    return terms.some(text => text.includes(term) || text.includes(alternate))
-  })
+  if (gear && !exercise.equipment.includes(gear)) return false
+  if (zone && exercise.area !== zone && ![...exercise.primary, ...exercise.secondary].includes(zone)) return false
+  return searchScore(exercise, query) > 0
 }

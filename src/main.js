@@ -5,23 +5,28 @@ import '@ui-sdk/web/tabs'
 import '@ui-sdk/web/toggle'
 import '@ui-sdk/web/menu'
 import '@ui-sdk/web/dialog'
+import '@ui-sdk/web/select'
 import { toast } from '@ui-sdk/web/toast'
-import { createElement, Play, Pause, SkipBack, SkipForward, Repeat, Ellipsis, Search, X } from 'lucide'
+import { createElement, Play, Pause, SkipBack, SkipForward, Repeat, Ellipsis, Search, X, ChevronDown } from 'lucide'
 import { muscles, names } from './catalog'
-import { demos, exercises, groups, matchesExercise } from './exercises'
+import { demos, exercises, groups, searchScore } from './exercises'
+import { equipment, idFromHash, load, remember, save, sections } from './library'
 import { clips } from './clips'
 import { loadModel } from './model'
 import { createViewer } from './viewer'
 
 const $ = selector => document.querySelector(selector)
-const icons = { play:Play, prev:SkipBack, next:SkipForward, repeat:Repeat, more:Ellipsis, search:Search, close:X }
+const icons = { play:Play, prev:SkipBack, next:SkipForward, repeat:Repeat, more:Ellipsis, search:Search, close:X, down:ChevronDown }
 document.querySelectorAll('[data-icon]').forEach(i => i.replaceWith(createElement(icons[i.dataset.icon])))
 
-const [drawer, stage, play, scrub, results, query, gear, views, layers] =
-  ['ui-drawer', '#stage', '#play', '#scrub', '#results', '#query', '#gear', '#views', '#layers'].map($)
+const [drawer, stage, play, scrub, results, views, layers, areas] =
+  ['ui-drawer', '#stage', '#play', '#scrub', '#results', '#views', '#layers', '#areas'].map($)
 const wide = matchMedia('(min-width: 821px), (orientation: landscape) and (max-height: 520px)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-let viewer, model, selected, active = 'push_up', area = exercises[active].area, mode = 'muscular', wanted = mode
+const saved = load(), PAGE = 40
+// Opens on the link, else the last body area. A first visit opens the push-up demo.
+let active = idFromHash(location.hash) ?? saved.recent.find(id => exercises[id].area === saved.area) ?? (saved.area ? Object.values(groups[saved.area])[0][0] : 'push_up')
+let viewer, model, selected, area = exercises[active].area, tab = area, muscle = null, gear = saved.gear, recent = saved.recent, limit = PAGE, mode = 'muscular', wanted = mode
 let labels = true, loop = true, rate = 1, playing = false, demo = false, progress = 0, previous, frame, ids = []
 
 // Sheet height and snap points depend on the safe-area insets (read from a probe element).
@@ -42,19 +47,31 @@ function repaint() {
   $('#selection').hidden = !selected
   if (selected) {
     $('#selection strong').textContent = names[selected]
-    $('#selection p').textContent = muscles[selected]?.[2] ?? ''
+    $('#selection p').textContent = [muscles[selected]?.[2], !sections({ muscle: selected }, '').length && 'No exercise trains it yet.'].filter(Boolean).join(' ')
   }
   for (const b of $('#targets').children) b.setAttribute('aria-pressed', b.dataset.id === selected)
 }
+// A muscle you tap filters the list. Playing an exercise clears the highlight but keeps the filter.
 function select(id, fromList = false) {
+  const before = muscle
   if (id && id === selected) id = null
   if (id) pause()
+  if (id && sections({ muscle: id }, '').length) muscle = id
+  else if (!id && selected) muscle = null
   selected = id
+  if (muscle !== before) {
+    if (!muscle) tab = area // back to where the playing exercise lives
+    renderList()
+  }
   if (fromList && id) {
     muscular()
     lower()
     reset(muscles[id][3] ?? 'front')
   } else repaint()
+}
+function deselect() {
+  selected = null
+  repaint()
 }
 $('#selection button').onclick = () => { select(null); $('canvas').focus() }
 // Choosing a label rebuilds the labels, so move focus to the description.
@@ -94,58 +111,113 @@ function exerciseCard(id) {
   gear.textContent = equipment.join(' + ')
   return card
 }
-// Only the chosen body area is drawn; a search or equipment filter looks across all areas.
-function renderList() {
-  const search = query.value.trim() || gear.value
-  const families = (search ? Object.values(groups) : [groups[area]]).flatMap(Object.entries)
-    .map(([family, members]) => [family, members.filter(id => matchesExercise(exercises[id], query.value, '', gear.value))])
-    .filter(([, members]) => members.length)
-  ids = families.flatMap(([, members]) => members)
-  results.scrollTop = 0 // before the swap, so no layout is forced
-  results.replaceChildren(...families.flatMap(([family, members]) => {
-    const heading = document.createElement('h3')
-    heading.textContent = family
-    return [heading, ...members.map(exerciseCard)]
+// At most PAGE cards per page keep the list small and instant; ids still holds every match.
+function renderList(more = false) {
+  if (!more) limit = PAGE
+  const found = sections({ area: tab, muscle, recent }, gear)
+  ids = found.flatMap(([, members]) => members)
+  let room = limit
+  if (!more) results.scrollTop = 0 // before the swap, so no layout is forced
+  results.replaceChildren(...found.flatMap(([heading, members]) => {
+    const page = members.slice(0, Math.max(room, 0))
+    room -= page.length
+    if (!page.length) return []
+    const title = document.createElement('h3')
+    title.textContent = heading
+    return [...heading ? [title] : [], ...page.map(exerciseCard)]
   }))
-  if (!ids.length) results.textContent = 'No exercises match. Try another search or equipment.'
-  $('#count').textContent = search ? ids.length + (ids.length === 1 ? ' exercise' : ' exercises') : ''
+  if (!ids.length) results.textContent = gear ? `No ${tab === 'Recent' ? 'recent ' : ''}exercises here use ${gear}.` : 'Nothing here yet. Play an exercise and it will show up.'
+  else if (ids.length > limit) {
+    const button = document.createElement('button')
+    button.className = 'more'
+    button.textContent = `Show ${Math.min(PAGE, ids.length - limit)} more`
+    button.onclick = () => { limit += PAGE; renderList(true) }
+    results.append(button)
+  }
+  chips()
   markCurrent()
 }
 
-const areas = $('#areas')
+// Chips: muscle and equipment filters you can remove, and the body areas.
+const recentChip = document.createElement('ui-toggle')
+recentChip.setAttribute('value', 'Recent')
+recentChip.innerHTML = '<button>Recent</button>'
+function chips() {
+  const filters = { muscle: muscle && names[muscle], equip: gear }
+  for (const [id, text] of Object.entries(filters)) {
+    const chip = $('#' + id)
+    chip.hidden = !text
+    chip.firstChild.textContent = text
+    chip.setAttribute('aria-label', `Remove ${text} filter`)
+  }
+  if (recent.length && !recentChip.isConnected) areas.prepend(recentChip)
+  areas.value = muscle ? [] : [tab]
+}
 areas.append(...Object.keys(groups).map(name => {
   const chip = document.createElement('ui-toggle')
   chip.setAttribute('value', name)
   chip.innerHTML = `<button>${name}</button>`
   return chip
 }))
-areas.value = [area]
 areas.addEventListener('valuechange', e => {
-  area = e.detail.value[0]
-  query.value = gear.value = ''
+  const next = e.detail.value[0]
+  if (!next || next === tab && !muscle) return
+  tab = next
+  if (next !== 'Recent') area = next
+  muscle = null
+  persist()
+  deselect()
   renderList()
 })
-for (const item of [...new Set(Object.values(exercises).flatMap(e => e.equipment))].sort()) gear.add(new Option(item))
-$('#filters').oninput = renderList
+const persist = () => save({ area, gear, recent })
+// select() toggles a selected muscle off, which also drops the filter.
+$('#muscle').onclick = () => { selected = muscle; select(muscle) }
+$('#equip').onclick = () => setGear('')
 results.onclick = e => {
   const card = e.target.closest('.exercise-card')
-  if (card && model) choose(card.dataset.id)
+  if (card && model) pick(card.dataset.id, 'push')
 }
 
-function choose(id, run = true) {
+// Equipment: remembered, and applies to areas, muscles and search.
+const picker = $('#gear')
+picker.items = [{ value: 'all', label: 'All equipment' }, ...equipment]
+picker.value = gear || 'all'
+picker.addEventListener('valuechange', e => setGear(e.detail.value === 'all' ? '' : e.detail.value))
+function setGear(value) {
+  if (value === gear) return
+  gear = value
+  picker.value = value || 'all'
+  persist()
+  renderList()
+  fill()
+}
+
+// nav: 'push' adds a history entry, 'replace' swaps the current one (next and previous), none leaves it (back button).
+function pick(id, nav) {
+  recent = remember(recent, id)
+  choose(id, true, nav)
+}
+function choose(id, run = true, nav) {
   active = id
   area = exercises[id].area
-  selected = null
   demo = true
   muscular()
-  if (!ids.includes(id)) {
-    areas.value = [area]
-    query.value = gear.value = ''
+  deselect()
+  const at = ids.indexOf(id)
+  if (at < 0) { // the exercise is outside this list: show its body area, and drop a filter that hides it
+    muscle = null
+    tab = area
     renderList()
+    if (!ids.includes(id)) setGear('')
+  } else if (at >= limit) {
+    limit = Math.ceil((at + 1) / PAGE) * PAGE
+    renderList(true)
   } else markCurrent()
+  chips()
+  if (nav) history[nav + 'State'](null, '', '#' + id)
+  persist()
   showExercise()
   results.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
-  repaint()
   viewer.view('demo', id, clips[id])
   progress = 0
   if (run) start()
@@ -155,8 +227,13 @@ function choose(id, run = true) {
   }
   lower()
 }
+addEventListener('popstate', () => {
+  const id = idFromHash(location.hash)
+  if (!id) history.replaceState(null, '', '#' + active)
+  else if (id !== active && model) choose(id)
+})
 function step(direction) {
-  if (model && ids.length) choose(ids[ids.includes(active) ? (ids.indexOf(active) + direction + ids.length) % ids.length : 0])
+  if (model && ids.length) pick(ids[ids.includes(active) ? (ids.indexOf(active) + direction + ids.length) % ids.length : 0], 'replace')
 }
 $('#prev').onclick = () => step(-1)
 $('#next').onclick = () => step(1)
@@ -196,7 +273,7 @@ function tick(now) {
 function begin() {
   if (demo) return
   demo = true
-  select(null)
+  deselect()
   viewer.view('demo', active, clips[active])
 }
 function start() {
@@ -249,16 +326,60 @@ async function setMode(layer) {
   if (wanted !== layer) return
   mode = layer
   layers.value = layer
-  select(null)
+  deselect()
   seek(progress)
 }
 layers.addEventListener('valuechange', e => setMode(e.detail.value))
 $('#more').addEventListener('action', e => {
-  const action = { in:() => viewer.zoom(1.25), out:() => viewer.zoom(.8), reset:() => { select(null); reset() }, help:() => { $('#about').open = true } }[e.detail.value]
+  const action = { in:() => viewer.zoom(1.25), out:() => viewer.zoom(.8), reset:() => { selected = null; reset() }, copy:copyLink, help:() => { $('#about').open = true } }[e.detail.value]
   action?.()
 })
 $('[value=labels]').addEventListener('checkedchange', e => { labels = e.detail.value; repaint() })
 $('[value=pan]').addEventListener('checkedchange', e => viewer?.pan(e.detail.value))
+
+// Search. The field lives in the full-height filter row; the button in the chip row raises the sheet
+// and focuses it. The combobox code loads on first use. Its list holds only the best matches.
+const field = $('#search input')
+let box, loading
+function fill(text = field.value) {
+  if (!box) return
+  const pool = Object.keys(exercises).filter(id => !gear || exercises[id].equipment.includes(gear))
+  const best = text.trim()
+    ? pool.map(id => [id, searchScore(exercises[id], text)]).filter(([, score]) => score).sort((a, b) => b[1] - a[1]).map(([id]) => id)
+    : recent.filter(id => pool.includes(id))
+  box.items = best.slice(0, 20).map(id => ({ value: id, label: exercises[id].name }))
+}
+$('#find').onclick = () => {
+  if (!wide.matches) {
+    drawer.snapPoint = 1
+    cover(1)
+  }
+  field.focus() // inside the tap, so phones raise the keyboard
+  loading ??= import('@ui-sdk/web/combobox').then(() => {
+    box = $('#search')
+    box.filter = false
+    box.addEventListener('querychange', e => fill(e.detail.value))
+    box.addEventListener('valuechange', e => {
+      if (!e.detail.value || !model) return
+      pick(e.detail.value, 'push')
+      box.api.clear()
+      field.blur()
+    })
+    fill()
+  })
+}
+async function copyLink() {
+  const data = { title: exercises[active].name, url: location.href }
+  try {
+    if (navigator.share) await navigator.share(data)
+    else {
+      await navigator.clipboard.writeText(data.url)
+      toast('Link copied.')
+    }
+  } catch (error) {
+    if (error.name !== 'AbortError') toast('Could not copy the link.')
+  }
+}
 
 // Tell the viewer how much of the stage the sheet covers.
 function cover(point = drawer.snapPoint ?? .5) {
@@ -268,6 +389,9 @@ function cover(point = drawer.snapPoint ?? .5) {
   stage.style.setProperty('--inset', px + 'px')
   viewer?.inset(px + 62) // The view buttons sit above the sheet.
   $('ui-tabs').inert = !wide.matches && String(point).endsWith('px')
+  // The search field and equipment picker need the room of the full sheet or the side panel.
+  $('#filters').hidden = !(wide.matches || point === 1)
+  $('#find').hidden = !$('#filters').hidden
 }
 // Programmatic moves fire no snappointchange.
 function half() {
@@ -302,7 +426,7 @@ async function init() {
     })])
     viewer.attach(model)
     layers.disabled = play.disabled = scrub.disabled = $('#prev').disabled = $('#next').disabled = false
-    choose(active, !reduced)
+    choose(active, !reduced, 'replace')
   } catch (error) {
     failed(error, 'Anatomy failed to load.')
   }
