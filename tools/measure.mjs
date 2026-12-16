@@ -1,5 +1,6 @@
 // Measures the production build at phone size. Run `npm run build` first, then `node tools/measure.mjs`.
-// Timings use software 3D and a 4x CPU slowdown, so only compare runs from the same machine.
+// Timings use a 4x CPU slowdown, so only compare runs from the same machine.
+// 3D is drawn in software unless GPU=1 is set. Software drawing dominates firstFrameMs, so prefer GPU=1.
 import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,7 +23,7 @@ const server = await preview({ base:'./', preview:{ port:5198 }, logLevel:'error
 const base = server.resolvedUrls.local[0]
 const profile = mkdtempSync(join(tmpdir(),'measure-'))
 const chrome = spawn(process.env.CHROME ?? 'google-chrome',['--headless=new','--remote-debugging-port=9334',
-  '--user-data-dir='+profile,'--use-angle=swiftshader','--enable-unsafe-swiftshader','about:blank'],{ stdio:'ignore' })
+  '--user-data-dir='+profile,...(process.env.GPU ? ['--use-angle=gl'] : ['--use-angle=swiftshader','--enable-unsafe-swiftshader']),'about:blank'],{ stdio:'ignore' })
 try {
   let page
   for (let i=0; i<50 && !page; i++) {
@@ -70,6 +71,8 @@ try {
   },0)
   await wait(3000)
   const report = { downloadKB:Math.round(download/1024), triangles:await run('window.triangles') }
+  report.renderer = await run(`(() => { const gl = document.createElement('canvas').getContext('webgl2'); return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) })()`)
+  report.framesPerSecond = await run(`new Promise(done => { const start = performance.now(); let n = 0; const tick = now => { n++; now-start < 3000 ? requestAnimationFrame(tick) : done(Math.round(n/3)) }; requestAnimationFrame(tick) })`)
   report.openMs = await time(ui.open)
   report.listElements = await run(`document.querySelectorAll('${ui.list} *').length`)
   // From the tap until the frame after the new exercise is first drawn, including shader work.
