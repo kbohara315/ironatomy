@@ -71,11 +71,15 @@
     <aside>
       <div id="library">
         <section>
-          <h1>Exercise library</h1>
+          <div class="library-heading">
+            <h1>Exercise library</h1>
+            <button id="browse" aria-haspopup="dialog">Browse all <span></span><i data-icon="next"></i></button>
+          </div>
           <div id="options"></div>
+          <div id="chosen" hidden></div>
         </section>
         <section class="activation">
-          <h2>Muscles worked</h2>
+          <h2>Muscles worked <small id="demo-gear"></small></h2>
           <div id="targets"></div>
         </section>
         <details>
@@ -90,6 +94,21 @@
       </section>
     </aside>
   </main>
+  <dialog id="catalog" aria-labelledby="catalog-title">
+    <form method="dialog"><button aria-label="Close library"><i data-icon="close"></i></button></form>
+    <h2 id="catalog-title">Exercise library</h2>
+    <div class="filters">
+      <label class="search"><i data-icon="search"></i><input id="query" type="search" placeholder="Exercise, muscle or gear" aria-label="Search exercises"></label>
+      <select id="zone" aria-label="Impact zone"><option value="">All impact zones</option></select>
+      <select id="gear" aria-label="Equipment"><option value="">All equipment</option></select>
+    </div>
+    <div class="results-bar">
+      <span id="count" role="status"></span>
+      <label><input type="checkbox" id="animated"> Animated</label>
+      <button id="clear" hidden>Clear filters</button>
+    </div>
+    <div id="results"></div>
+  </dialog>
   <dialog id="guide">
     <form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form>
     <div id="instructions">
@@ -99,7 +118,8 @@
         <dt>Pan</dt><dd>Drag with two fingers or the right mouse button. You can also select the move tool.</dd>
         <dt>Zoom</dt><dd>Pinch, scroll, or use + and −.</dd>
         <dt>Inspect</dt><dd>Hover or tap a muscle or bone. Tap empty space to clear the selection.</dd>
-        <dt>Animate</dt><dd>Choose an exercise, then press play or drag the timeline. The reset arrow restores the standing pose.</dd>
+        <dt>Exercises</dt><dd>Browse by equipment or impact zone. Choose a muscle to isolate it. Red marks primary muscles and amber marks supporting muscles.</dd>
+        <dt>Animate</dt><dd>Filter by Animated, choose a demo and press play or drag the timeline. Reset restores the standing pose.</dd>
       </dl>
     </div>
     <div id="credits" hidden>

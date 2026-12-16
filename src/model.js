@@ -2,7 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { poseRig } from './motion.js'
-import { regions } from './catalog.js'
+import { regions, surfaceRegion } from './catalog.js'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const load = name => loader.loadAsync('/models/' + name + '.glb').then(gltf => gltf.scene)
@@ -163,9 +163,10 @@ export async function loadModel() {
       const muscle = (cell >= 128 && cell < 384) || isSculpt(cell)
       const ivory = muscle ? [226, 199, 171] : [242, 219, 190]
       const neutral = bonesOnly ? [230, 222, 207] : [226, 204, 182]
-      const color = colors[regions[cell]] ?? (muscular ? ivory : neutral)
+      const color = colors[surfaceRegion(cell,mode)] ?? (muscular ? ivory : neutral)
       // The U coordinate encodes a structure and V encodes baked occlusion.
       const hidden = (mode === 'muscular' && (cell === 17 || cell === 18))
+        || (muscular && colors.erector_spinae && regions[cell] === 'thoracolumbar_fascia')
         || (muscular && !isSculpt(cell) && sculpted.has(regions[cell]))
       for (let row = 0; row < 8; row++) {
         const shade = 1 - (1 - row / 7) * (mode === 'simplified' ? .14 : .55)

@@ -3,7 +3,8 @@ import {
   Minus, Move, RotateCcw, Maximize, Minimize, Play, Pause, Repeat, BookOpen, ChevronDown,
   ChevronRight, Search, X, Check, SlidersHorizontal, Scan,
 } from 'lucide'
-import { exercises, muscles, names } from './catalog'
+import { muscles, names } from './catalog'
+import { demos, exercises, matchesExercise } from './exercises'
 import { loadModel } from './model'
 import { createViewer } from './viewer'
 
@@ -11,7 +12,7 @@ const $ = selector => document.querySelector(selector)
 const icons = {
   tools:SlidersHorizontal, person:PersonStanding, weight:Dumbbell, mouse:Mouse, help:CircleHelp, biceps:BicepsFlexed,
   bone:Bone, tag:Tag, plus:Plus, minus:Minus, move:Move, reset:RotateCcw, expand:Maximize,
-  play:Play, repeat:Repeat, book:BookOpen, down:ChevronDown, search:Search, close:X,
+  play:Play, repeat:Repeat, book:BookOpen, next:ChevronRight, down:ChevronDown, search:Search, close:X,
 }
 document.querySelectorAll('[data-icon]').forEach(i => i.replaceWith(createElement(icons[i.dataset.icon])))
 function pressed(button,on) {
@@ -86,9 +87,16 @@ $('#selection button').onclick = ()=>select(null)
 function showTargets() {
   const exercise = exercises[active]
   $('#exercise-name').textContent = exercise.name
+  const animated = demos.includes(active)
+  $('#demo-gear').textContent = animated ? exercise.equipment.join(' + ') : ''
+  $('#options').hidden = !animated
+  $('#chosen').hidden = animated
+  if (!animated) $('#chosen').replaceChildren(exerciseCard(active))
+  for (const option of $('#options').children) pressed(option,option.dataset.id === active)
   const list = $('#targets')
   list.replaceChildren()
   for (const role of ['primary','secondary']) {
+    if (!exercise[role].length) continue
     const title = document.createElement('div')
     title.className = 'role '+role
     title.textContent = role === 'primary' ? 'Primary' : 'Secondary'
@@ -96,21 +104,111 @@ function showTargets() {
   }
   $('#steps').innerHTML = exercise.steps.map(step=>`<li>${step}</li>`).join('')
 }
-for (const [id, exercise] of Object.entries(exercises)) {
+const catalog = $('#catalog')
+const results = $('#results')
+const query = $('#query')
+const zone = $('#zone')
+const gear = $('#gear')
+const animatedOnly = $('#animated')
+const all = Object.values(exercises)
+const sortedIds = [...demos, ...Object.keys(exercises).filter(id=>!demos.includes(id))
+  .sort((a,b)=>exercises[a].name.localeCompare(exercises[b].name))]
+const byArea = document.createElement('optgroup')
+byArea.label = 'Body area'
+for (const area of [...new Set(all.map(e=>e.area))].sort()) byArea.append(new Option(area))
+const byMuscle = document.createElement('optgroup')
+byMuscle.label = 'Muscle · primary or secondary'
+for (const id of Object.keys(muscles).sort((a,b)=>names[a].localeCompare(names[b]))) {
+  byMuscle.append(new Option(names[id],id))
+}
+zone.append(byArea,byMuscle)
+for (const item of [...new Set(all.flatMap(e=>e.equipment))].sort()) gear.add(new Option(item))
+$('#browse span').textContent = all.length
+
+function choose(id) {
+  const focus = catalog.open && muscles[zone.value] ? zone.value : exercises[id].primary[0]
+  if (catalog.open) catalog.close()
+  active = id
+  if (mode === 'skeletal') setMode('muscular')
+  showTargets()
+  $('aside').scrollTop = 0
+  if (innerWidth <= 820 && stage.getBoundingClientRect().top < 0) stage.scrollIntoView({block:'start'})
+  select(null)
+  reset(exerciseView(focus))
+}
+const equipmentArt = {
+  Barbell: 'M1 12h3m3 0h10m3 0h3M4 6h3v12H4zM17 6h3v12h-3z',
+  'EZ curl bar': 'M2 12h4l3-2 3 4 3-4 3 2h4M5 6v12M19 6v12',
+  Kettlebell: 'M7 10C3 3 7 2 12 2s9 1 5 8M8 21a7 7 0 1 1 8 0z',
+  'Cable machine': 'M3 21h10M5 21V3h12a3 3 0 0 1 3 3v6m-3 3 3-3 2 3M9 3v10M5 13h8v8M5 17h8',
+  'Resistance band': 'M4 13 13 4a5 5 0 0 1 7 7l-9 9a5 5 0 0 1-7-7Zm3 2 8-8a1.4 1.4 0 0 1 2 2l-8 8a1.4 1.4 0 0 1-2-2Z',
+  'Pull-up bar': 'M2 6h20M5 6v14M19 6v14M9 6v3m6-3v3',
+  'Parallel bars': 'M2 19V7h12v4m-4 10V11h12v10',
+  Bench: 'M2 10h20v4H2zM6 14l-2 6m14-6 2 6',
+  'Back extension bench': 'M2 19h20M6 19 17 8m-5 5 6 6M14 5l6 6',
+  'Step box': 'M3 7h18v12H3zM3 11h18',
+  'Medicine ball': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM6 4q9 8 0 16M18 4q-9 8 0 16',
+  'Ab wheel': 'M1 12h7m8 0h7M16 12a4 9 0 1 1-8 0 4 9 0 1 1 8 0Z',
+  Machine: 'M2 21h20M5 21V3h14v18M5 8h14m-10-5v5m6-5v5M9 21v-8h6v8m-6-4h6',
+}
+function exerciseCard(id, filterMuscle) {
+  const {name, area, primary, equipment} = exercises[id]
+  const card = document.createElement('button')
+  card.className = 'exercise-card'
+  card.dataset.id = id
+  const demo = demos.includes(id)
+  card.innerHTML = `<img loading="lazy" alt="" src="/thumbs/${demo ? id : primary[0]}.png">
+    <span><strong>${name}</strong><small>${area} · ${primary.map(key=>muscles[key][0]).join(', ')}</small>
+    <small class="gear">${equipment.join(' + ')}</small></span>`
+  const gear = equipment[0]
+  const d = equipmentArt[gear === 'Smith machine' ? 'Machine' : gear]
+  const icon = d ? [['path',{d}]] : gear === 'Bodyweight' ? PersonStanding : Dumbbell
+  card.querySelector('.gear').prepend(createElement(icon))
+  if (filterMuscle) {
+    const label = card.querySelector('small')
+    const main = primary.includes(filterMuscle)
+    label.className = main ? 'role primary' : 'role secondary'
+    label.textContent = (main ? 'Primary' : 'Secondary') + ' · ' + names[filterMuscle]
+  }
+  if (demo) {
+    card.querySelector('img').style.objectFit = 'contain'
+    card.querySelector('strong').append(createElement(Play))
+  }
+  if (id === active) card.setAttribute('aria-current','true')
+  card.append(createElement(ChevronRight))
+  card.onclick = () => card.parentElement === results ? choose(id) : openLibrary()
+  return card
+}
+function filterLibrary() {
+  const ids = (animatedOnly.checked ? demos : sortedIds)
+    .filter(id=>matchesExercise(exercises[id],query.value,zone.value,gear.value))
+  $('#count').textContent = ids.length + (ids.length === 1 ? ' exercise' : ' exercises')
+  $('#clear').hidden = !(query.value || zone.value || gear.value || animatedOnly.checked)
+  const muscle = muscles[zone.value] ? zone.value : null
+  results.replaceChildren(...ids.map(id=>exerciseCard(id,muscle)))
+  if (!ids.length) results.textContent = 'No exercises match. Try another muscle or clear the filters.'
+  results.scrollTop = 0
+}
+function openLibrary() {
+  pause()
+  filterLibrary()
+  catalog.showModal()
+}
+$('#browse').onclick = openLibrary
+catalog.oninput = filterLibrary
+$('#clear').onclick = ()=>{
+  query.value = zone.value = gear.value = ''
+  animatedOnly.checked = false
+  filterLibrary()
+}
+for (const id of demos) {
+  const exercise = exercises[id]
   const button = document.createElement('button')
   button.className = 'option'
   button.dataset.id = id
-  button.innerHTML = `<img src="/thumbs/${id}.png" alt=""><span>${exercise.name}<small>${exercise.area}</small></span>`
+  button.innerHTML = `<img src="/thumbs/${id}.png" alt=""><span>${exercise.name}<small>${exercise.area} · ${exercise.equipment.join(' + ')}</small></span>`
   button.append(createElement(Check))
-  pressed(button,id===active)
-  button.onclick = ()=>{
-    active = id
-    if (innerWidth <= 820 && stage.getBoundingClientRect().top < 0) stage.scrollIntoView({block:'start'})
-    for (const b of $('#options').children) pressed(b,b===button)
-    showTargets()
-    select(null)
-    reset()
-  }
+  button.onclick = ()=>choose(id)
   $('#options').append(button)
 }
 showTargets()
@@ -127,8 +225,7 @@ function workspace(anatomy) {
   pressed($('#anatomy'),anatomy)
   pressed($('#exercises'),!anatomy)
   $('#explorer').hidden = !anatomy
-  $('#library').hidden = play.parentElement.hidden = anatomy
-  $('#camera-row').classList.toggle('solo',anatomy)
+  $('#library').hidden = anatomy
   $('aside').scrollTop = 0
   select(null)
   reset()
@@ -189,7 +286,16 @@ $('#speed').onclick = e=>{
   e.currentTarget.textContent = rate+'×'
 }
 $('#repeat').onclick = e=>{ loop = toggle(e.currentTarget) }
-function reset(view= !exploring && exercises[active].upperBody && mode==='muscular' ? 'portrait' : 'front') {
+function exerciseView(muscle) {
+  if (muscle === 'deltoid_lateral') return 'shoulder'
+  if (muscles[muscle][3] === 'back') return 'back'
+  return exercises[active].upperBody && mode === 'muscular' ? 'portrait' : 'front'
+}
+function reset(view) {
+  const solo = exploring || !demos.includes(active)
+  $('#player').hidden = solo
+  $('#camera-row').classList.toggle('solo',solo)
+  view ??= exploring ? 'front' : exerciseView(exercises[active].primary[0])
   pause()
   demo = false
   repaint()

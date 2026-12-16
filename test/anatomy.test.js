@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
 import { Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { exercises, regions, names } from '../src/catalog.js'
+import { muscles, regions, names, surfaceRegion } from '../src/catalog.js'
+import { exercises, demos, matchesExercise } from '../src/exercises.js'
 import { createHead } from '../src/model.js'
 import { poseRig } from '../src/motion.js'
 
@@ -24,7 +25,7 @@ for (const model of ['anatomy','simple']) {
         groups.add(regions[Math.floor(uv.getX(i)*512)])
         assert.ok(Number.isFinite(uv1.getX(i)) && Number.isFinite(uv1.getY(i)))
       }
-      const targets = Object.values(exercises).flatMap(e => [...e.primary,...e.secondary])
+      const targets = demos.flatMap(id => [...exercises[id].primary,...exercises[id].secondary])
       for (const id of [...targets,'rectus_abdominis','external_oblique','sternocleidomastoid','infrahyoid_muscles']) {
         assert.ok(groups.has(id),id+' has a fiber map')
       }
@@ -40,6 +41,7 @@ for (const model of ['anatomy','simple']) {
       for (const target of [...exercise.primary, ...exercise.secondary]) {
         assert.ok(parts.has(target) && names[target], target)
       }
+      if (!demos.includes(id)) continue
       const clip = id === 'curl' ? id : JSON.parse(readFileSync('public/models/'+id+'.json'))
       const joint = id === 'curl' ? rig.hand_l : rig.head
       const height = progress => {
@@ -67,4 +69,41 @@ test('the oval is taller than it is wide and picks as Head across its surface', 
   assert.ok(size.y > size.z && size.y > size.x)
   const { uv } = geometry.attributes
   for (let i=0; i<uv.count; i++) assert.equal(regions[Math.floor(uv.getX(i)*512)],'head')
+})
+
+test('library entries have equipment, instructions, distinct targets and local artwork', () => {
+  const entries = Object.values(exercises)
+  assert.equal(new Set(entries.map(e=>e.name)).size,entries.length)
+  for (const id of demos) {
+    assert.ok(exercises[id])
+    assert.ok(readFileSync('public/thumbs/'+id+'.png').length)
+  }
+  const targets = new Set()
+  for (const {name,area,equipment,primary,secondary,steps} of entries) {
+    assert.ok(name && area && equipment.length && equipment.every(Boolean), name)
+    assert.ok(steps.length >= 2 && steps.every(Boolean), name)
+    assert.ok(primary.length, name)
+    const ids = [...primary, ...secondary]
+    assert.equal(new Set(ids).size,ids.length,name)
+    for (const id of ids) targets.add(id)
+  }
+  assert.deepEqual(targets,new Set(Object.keys(muscles)))
+  for (const id of targets) assert.ok(readFileSync('public/thumbs/'+id+'.png').length)
+})
+
+test('search combines name, impact zone and any required equipment', () => {
+  const press = exercises.bench_press
+  assert.ok(matchesExercise(press,'bench press','Chest','Rack'))
+  assert.ok(matchesExercise(press,'BARBELL chest','triceps','Bench'))
+  assert.ok(!matchesExercise(press,'','quads','Bench'))
+  assert.ok(!matchesExercise(press,'','Chest','Dumbbells'))
+  assert.ok(matchesExercise(exercises.pull_up,'pullups lats','',''))
+  assert.ok(matchesExercise(exercises.dumbbell_rdl,'rdl','hamstrings','Dumbbells'))
+  assert.ok(!matchesExercise(exercises.squat,'press','',''))
+})
+
+test('the simplified lower back maps to the spinal extensors', () => {
+  const cell = Object.keys(regions).find(id=>regions[id] === 'thoracolumbar_fascia')
+  assert.equal(surfaceRegion(cell,'simplified'),'erector_spinae')
+  assert.equal(surfaceRegion(cell,'muscular'),'thoracolumbar_fascia')
 })

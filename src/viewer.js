@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { studio } from './studio'
-import { regions, names } from './catalog'
+import { surfaceRegion, names } from './catalog'
 
 // Surface landmarks for the standing pose, in metres. The last value is the label offset.
 const landmarks = {
@@ -13,10 +13,15 @@ const landmarks = {
   gluteus_maximus: [.083,.878,-.014,-35], hamstrings: [-.105,.69,.018,32],
   rectus_abdominis: [.036,1.111,.22,29], tibialis_anterior: [-.135,.321,.132,-24],
   calves: [.13,.33,.018,36], traps: [-.075,1.345,0,-33],
-  latissimus_dorsi: [.105,1.211,-.013,24], deltoid_lateral: [.253,1.348,.078,-33],
+  latissimus_dorsi: [.105,1.211,-.013,24], deltoid_lateral: [-.25,1.348,.078,-33],
+  deltoid_posterior: [.202,1.344,.007,-55], brachialis: [-.24,1.158,.102,34],
+  erector_spinae: [-.03,1.045,-.002,19], external_oblique: [-.094,1.097,.157,-40],
+  gluteus_medius: [-.14,.93,.018,-41], adductor_magnus: [.055,.741,.027,22],
+  soleus: [-.138,.253,.035,30],
 }
-const rear = ['scapula','hip_bone','triceps','gluteus_maximus','hamstrings','calves','traps','latissimus_dorsi']
-const angle = {front:0,side:Math.PI/2,back:Math.PI,portrait:-.305}
+const rear = ['scapula','hip_bone','triceps','gluteus_maximus','hamstrings','calves','traps','latissimus_dorsi',
+  'deltoid_posterior','erector_spinae','gluteus_medius','adductor_magnus','soleus']
+const angle = {front:0,side:Math.PI/2,back:Math.PI,portrait:-.305,shoulder:-.94}
 
 export function createViewer(select, viewChanged, framingChanged) {
   const canvas = document.querySelector('canvas')
@@ -53,6 +58,7 @@ export function createViewer(select, viewChanged, framingChanged) {
   function positionLabels() {
     const facing = Math.cos(controls.getAzimuthalAngle())
     const small = width < 600
+    const placed = []
     for (const pin of annotations.children) {
       const id = pin.dataset.id
       const [x,y,z,dy] = landmarks[id]
@@ -62,14 +68,16 @@ export function createViewer(select, viewChanged, framingChanged) {
       const dir = Math.sign(x*facing)
       const label = pin.lastChild
       const edge = dir > 0 ? width-px : px
-      const above = framing === 'detail' && !selected && facing > .42
+      const above = framing === 'detail' && !selected
       const dist = above ? edge-label.offsetWidth/2-(landscape.matches ? Math.max(36,width*.16) : 12) :
         Math.min(edge-label.offsetWidth-9, small ? Math.max(45,width*.25-Math.abs(x)*scale) : Math.min(144,width*.14))
       const offset = above ? (landscape.matches ? 51 : 67) + scale*.145 - py : dy * (small ? .8 : 1)
       const hidden = (phone.matches && selected) || (rear.includes(id) ? facing > -.42 : facing < .42) ||
+        placed.some(p=>p.dir === dir && Math.abs(p.y-py-offset) < (label.offsetHeight+p.height)/2+6) ||
         py+offset < 58 || py+offset > cameraRow.offsetTop-16 || (!above && dist < 5) || px<0 || px>width || py<48 || py>cameraRow.offsetTop
       pin.style.visibility = hidden ? 'hidden' : 'visible'
       if (hidden) continue
+      placed.push({dir,y:py+offset,height:label.offsetHeight})
       pin.style.left = px+'px'
       pin.style.top = py+'px'
       label.style.left = (above ? dir*dist-label.offsetWidth/2 : dir>0 ? dist : -dist-label.offsetWidth)+'px'
@@ -97,7 +105,7 @@ export function createViewer(select, viewChanged, framingChanged) {
   }
   controls.addEventListener('change', () => {
     const a = Math.abs(controls.getAzimuthalAngle())
-    viewChanged(phone.matches && a < .4 ? 'front' : Object.keys(angle).find(key=>Math.abs(a-angle[key])<.055))
+    viewChanged(a < .4 ? 'front' : Object.keys(angle).find(key=>Math.abs(a-angle[key])<.055))
     invalidate()
   })
   function resize() {
@@ -168,7 +176,7 @@ export function createViewer(select, viewChanged, framingChanged) {
       dirty = false
     }
     renderer.readRenderTargetPixels(ids,x,height-1-y,1,1,pixel)
-    if (pixel[3]) return regions[pixel[0]+pixel[1]*256]
+    if (pixel[3]) return surfaceRegion(pixel[0]+pixel[1]*256,mode)
   }
   function clearHover() {
     if (hover) {
@@ -227,7 +235,7 @@ export function createViewer(select, viewChanged, framingChanged) {
     },
     paint(layer,targets,id) {
       const changed = mode !== layer || exercise !== targets
-      if (changed) dirty = true
+      if (changed || id !== selected) dirty = true
       mode = layer
       exercise = targets
       selected = id
