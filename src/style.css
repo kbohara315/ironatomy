@@ -322,6 +322,13 @@ body:has(#catalog[open]) { overflow:hidden }
 .filters :focus-visible { outline-color:var(--accent) }
 .filters .search:focus-within { border-color:var(--accent) }
 .filters .search input:focus { outline:none }
+#areas { display:flex; gap:7px; margin-top:12px; overflow-x:auto; scrollbar-width:none; flex:none }
+#areas button { flex:none; border:1px solid #dfe1e4; border-radius:99px; padding:0 14px; height:36px; font-size:14px; font-weight:600 }
+#areas [aria-pressed=true] { background:#1c1e22; border-color:#1c1e22; color:white }
+#results h3,#results h4 { grid-column:1/-1; margin:0 }
+#results h3 { position:sticky; top:-5px; z-index:1; background:white; font-size:20px; letter-spacing:-.4px; padding:10px 0 8px; border-bottom:1px solid var(--line) }
+#results h4 { font-size:15px; margin-top:8px }
+#results h3 small,#results h4 small { color:var(--muted); font-size:13px; font-weight:550; letter-spacing:0; margin-left:4px }
 .results-bar { min-height:54px; font-size:14px; color:var(--muted); font-weight:550; gap:16px }
 #count { margin-right:auto }
 #results { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; margin:-5px; padding:5px; align-content:start }
@@ -370,6 +377,10 @@ body:has(#catalog[open]) { overflow:hidden }
   .filters { grid-template-columns:1.5fr 1fr 1fr }
   .filters .search { grid-column:auto; height:38px }
   .filters select { height:38px }
-  .results-bar { min-height:40px }
+  .results-bar { position:absolute; top:7px; right:70px; min-height:40px }
+  #areas { margin:8px 0 }
+  #areas button { height:34px }
+  #results h3 { font-size:17px; padding:4px 0 }
+  #results h4 { margin-top:0 }
   #chosen img,#chosen .exercise-card > svg { display:none }
 }

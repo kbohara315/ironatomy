@@ -70,6 +70,7 @@ Directions (`dir`, `elbow`, `thumb`...) sweep along the shortest arc between key
 | `bar` | `length, r` plain bar along x |
 | `barbell` | `length` 1.75, `plate` radius .19 |
 | `ezbar` | `length` 1.05, `plate` .12 |
+| `plate` | `r` .17, `width` .045 weight disc, its axis along x |
 | `dumbbell` | `r` .055, normally `at:'handL'` and `at:'handR'` |
 | `kettlebell` | `r` .1; handle at origin, bell below |
 | `ball` | `r` .14 |

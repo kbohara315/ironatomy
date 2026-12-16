@@ -12,6 +12,31 @@ const inclinePlank = angle => {
 const inclineDown = [38.2,35.6,29.6,23.5,20.9]
 const SEATED = { hips:[0,.535,0], legs:{ foot:[.17,0,.5], knee:[.1,.5,1] } }
 
+const lower = pose => [[0,{}],[.51,pose],[.57,pose],[1,{}]]
+const press = arms => [[0,{}],[.39,{ arms }],[.47,{ arms }],[1,{}]]
+const cables = height => [1,-1].flatMap(side => {
+  const at = side > 0 ? 'handL' : 'handR'
+  return [
+    { kind:'tower', pos:[side*.91,0,-.48], pulley:height },
+    { kind:'line', path:[[side*.91,height,-.48],at], material:'cable' },
+    { kind:'bar', at, length:.13, r:.015 },
+  ]
+})
+const toes = { foot:[.1,0,-.95], knee:[0,-1,.4], heel:60 }
+const palms = { hand:[.23,.035,.32], elbow:[.55,.4,-1], fingers:[0,0,1], palm:[0,-1,0], grip:0 }
+const archer = side => ({
+  hips:[side*.097,.16,-.052], torso:[87,side*8.5,0],
+  armL:{ elbow:[1,.5,side > 0 ? -1 : -.25] },
+  armR:{ elbow:[-1,.5,side < 0 ? -1 : -.25] },
+})
+
+// Pec deck with the arms swung a degrees forward from straight out; each pad rides on the front of its forearm.
+const deck = angle => {
+  const a = angle*Math.PI/180, c = Math.cos(a), z = Math.sin(a)
+  const pad = side => ({ pos:[side*(.165+.27*c-.075*z),1.2,-.005+.27*z+.075*c], rot:[0,-side*angle,0] })
+  return { arms:{ in:'world', dir:[c,-.05,z], bend:90, elbow:[0,-1,0], twist:90 }, props:{ padL:pad(1), padR:pad(-1) } }
+}
+
 export default {
   bench_press: {
     duration: 3, view: 70,
@@ -36,7 +61,7 @@ export default {
       legL: { foot:[.12,0,.34], knee:[.1,.3,1] }, legR: { foot:[-.12,0,-.25], knee:[-.1,.3,1] },
       arms: { hand:[.28,1.26,.2], elbow:[1,-.4,-.6], thumb:[-1,0,0] },
     },
-    keys: [[0,{}], [.4,{ arms:{ hand:[.12,1.32,.62] } }], [.5,{ arms:{ hand:[.12,1.32,.62] } }], [1,{}]],
+    keys: [[0,{}], [.4,{ arms:{ hand:[.12,1.32,.69] } }], [.5,{ arms:{ hand:[.12,1.32,.69] } }], [1,{}]],
   },
 
   smith_press: {
@@ -59,7 +84,7 @@ export default {
   incline_press: {
     duration: 3.2, view: 60,
     props: [INCL, ...DB],
-    base: { ...INCL_POSE, arms: { hand:[.22,1.3,-.4], elbow:[1,-1,.2], thumb:[-1,0,0], protract:-8 } },
+    base: { ...INCL_POSE, arms: { hand:[.22,1.33,-.4], elbow:[1,-1,.2], thumb:[-1,0,0], protract:-8 } },
     keys: [[0,{}], [.45,{ arms:{ hand:[.34,.9,-.3] } }], [.52,{ arms:{ hand:[.34,.9,-.3] } }], [1,{}]],
   },
 
@@ -75,15 +100,16 @@ export default {
     props: [
       { kind:'pad', pos:[0,.39,.06], size:[.42,.1,.42] },
       { kind:'pad', pos:[0,.95,-.155], size:[.38,.85,.08] },
-      { kind:'box', pos:[0,.3,-.4], size:[.08,.6,.7], material:'frame' },
-      { kind:'box', pos:[0,.02,-.1], size:[.5,.04,1.4], material:'frame' },
+      { kind:'box', pos:[0,.3,-.47], size:[.08,.6,.54], material:'frame' },
+      { kind:'box', pos:[0,.02,-.2], size:[.5,.04,1.1], material:'frame' },
       { kind:'bar', at:'handL', length:.14, r:.016 }, { kind:'bar', at:'handR', length:.14, r:.016 },
-      { kind:'tube', path:[[0,.5,-.3],[0,1.68,-.3],[0,1.68,.05]], r:.03 }, { kind:'tube', path:[[.44,1.68,.05],[-.44,1.68,.05]], r:.025 },
-      { kind:'line', path:[[.44,1.68,.05],'handL'], r:.018, material:'frame' },
-      { kind:'line', path:[[-.44,1.68,.05],'handR'], r:.018, material:'frame' },
+      { kind:'tube', path:[[0,.5,-.3],[0,1.68,-.3],[0,1.68,.431]], r:.03 }, { kind:'tube', path:[[.44,1.68,.431],[-.44,1.68,.431]], r:.025 },
+      { kind:'line', path:[[.44,1.68,.431],'handL'], r:.018, material:'frame' },
+      { kind:'line', path:[[-.44,1.68,.431],'handR'], r:.018, material:'frame' },
     ],
     base: { ...SEATED, arms: { hand:[.3,1.0,.2], elbow:[1,-.3,-.15], thumb:[-1,0,0] } },
-    keys: [[0,{}], [.4,{ arms:{ hand:[.2,1.0,.5] } }], [.5,{ arms:{ hand:[.2,1.0,.5] } }], [1,{}]],
+    keys: [[0,{}], [.2,{ arms:{ hand:[.25,.975,.378] } },'in'], [.4,{ arms:{ hand:[.2,1.0,.555] } },'out'], [.5,{ arms:{ hand:[.2,1.0,.555] } }],
+      [.75,{ arms:{ hand:[.25,.975,.378] } },'in'], [1,{},'out']],
   },
 
   floor_press: {
@@ -123,20 +149,14 @@ export default {
     props: [
       { kind:'pad', pos:[0,.39,.06], size:[.42,.1,.42] },
       { kind:'pad', pos:[0,.95,-.155], size:[.38,.85,.08] },
-      { kind:'box', pos:[0,.3,-.4], size:[.08,.6,.7], material:'frame' },
-      { kind:'tube', path:[[0,.02,-.3],[0,1.82,-.3],[0,1.82,-.08]], r:.03 }, { kind:'tube', path:[[.1,1.82,-.08],[-.1,1.82,-.08]], r:.03 },
-      { kind:'pad', id:'padL', pos:[.39,1.2,-.05], size:[.06,.34,.07] }, { kind:'pad', id:'padR', pos:[-.39,1.2,-.05], size:[.06,.34,.07] },
-      { kind:'line', path:[[.1,1.82,-.08],{ id:'padL', pos:[0,.62,.13] },{ id:'padL', pos:[0,0,.13] },{ id:'padL', pos:[0,0,0] }], r:.016, material:'frame' },
-      { kind:'line', path:[[-.1,1.82,-.08],{ id:'padR', pos:[0,.62,.13] },{ id:'padR', pos:[0,0,.13] },{ id:'padR', pos:[0,0,0] }], r:.016, material:'frame' },
+      { kind:'box', pos:[0,.3,-.47], size:[.08,.6,.54], material:'frame' },
+      { kind:'tube', path:[[0,.02,-.3],[0,1.82,-.3],[0,1.82,-.01]], r:.03 }, { kind:'tube', path:[[.17,1.82,-.01],[-.17,1.82,-.01]], r:.03 },
+      ...['padL','padR'].map(id => ({ kind:'pad', id, pos:[0,0,0], size:[.1,.3,.05] })),
+      ...[['padL',.17],['padR',-.17]].map(([id,x]) => ({ kind:'line', path:[[x,1.82,-.01],{ id, pos:[0,.5,.05] },{ id, pos:[0,0,.05] },{ id, pos:[0,0,0] }], r:.016, material:'frame' })),
     ],
-    base: { ...SEATED, arms: { in:'world', dir:[1,-.05,-.45], bend:90, elbow:[0,-1,0], twist:90 } },
-    keys: [
-      [0,{ props:{ padL:{ pos:[.39,1.2,-.05] }, padR:{ pos:[-.39,1.2,-.05] } } }],
-      [.25,{ arms:{ dir:[.4,-.05,1] }, props:{ padL:{ pos:[.22,1.2,.32] }, padR:{ pos:[-.22,1.2,.32] } } }, 'in'],
-      [.5,{ arms:{ dir:[-.12,-.05,.95] }, props:{ padL:{ pos:[.11,1.2,.33] }, padR:{ pos:[-.11,1.2,.33] } } }, 'out'],
-      [.58,{ arms:{ dir:[-.12,-.05,.95] }, props:{ padL:{ pos:[.11,1.2,.33] }, padR:{ pos:[-.11,1.2,.33] } } }],
-      [1,{ props:{ padL:{ pos:[.39,1.2,-.05] }, padR:{ pos:[-.39,1.2,-.05] } } }],
-    ],
+    base: SEATED,
+    keys: [[0,deck(-24)], [.13,deck(6),'in'], [.26,deck(40),'linear'], [.38,deck(74),'linear'], [.5,deck(97),'out'], [.58,deck(97)],
+      [.7,deck(74),'in'], [.79,deck(40),'linear'], [.88,deck(6),'linear'], [1,deck(-24),'out']],
   },
 
   incline_push_up: {
@@ -173,5 +193,119 @@ export default {
       legs: { in:'world', dir:[0,-1,.1], bend:115, knee:[0,0,1] },
     },
     keys: [[0,{}], [.5,DIP_LOW], [.58,DIP_LOW], [1,{}]],
+  },
+
+  decline_press: {
+    duration:3.2, view:68,
+    props:[
+      { ...BENCH, top:.59, incline:-12, pos:[0,0,.11], seat:.28, length:1.04 },
+      { kind:'tube', path:[[0,.47,.3],[0,.35,.53],[0,.51,.53]] },
+      { kind:'roller', pos:[0,.51,.53], length:.46 },
+      { kind:'rack', pos:[0,0,-.9], hook:1.08, height:1.36 },
+      { kind:'barbell', at:'hands' },
+    ],
+    base:{
+      hips:[0,.68,0], torso:[-102,0,0],
+      legs:{ foot:[.15,.33,.47], knee:[.2,1,.25], pitch:18 },
+      arms:{ hand:[.3,1.09,-.46], elbow:[.8,-1,.45], thumb:[-1,0,0], protract:-8 },
+    },
+    keys:lower({ arms:{ hand:[.3,.79,-.28] } }),
+  },
+  incline_smith: {
+    duration:3.2, view:62,
+    props:[INCL,{ kind:'smith', pos:[0,0,-.29], width:1.1, height:1.62 },{ kind:'barbell', at:'hands' }],
+    base:{ ...INCL_POSE, arms:{ hand:[.3,1.29,-.29], elbow:[.85,-1,.32], thumb:[-1,0,0], protract:-8 } },
+    keys:lower({ arms:{ hand:[.3,.95,-.29] } }),
+  },
+  single_press: {
+    duration:3.2, view:58, props:[BENCH,DB[0]],
+    base:{
+      ...SUPINE, armL:{ hand:[.17,1.08,-.48], elbow:[1,-1,.4], thumb:[-1,0,0], protract:-8 },
+      armR:{ hand:[-.32,.44,.04], elbow:[-1,-1,0], grip:0, twist:90 },
+    },
+    keys:lower({ armL:{ hand:[.36,.72,-.37] } }),
+  },
+  squeeze_press: {
+    duration:3.2, view:48, props:[BENCH,...DB],
+    base:{ ...SUPINE, arms:{ hand:[.056,1.09,-.43], elbow:[.6,-1,1], thumb:[0,0,-1] } },
+    keys:lower({ arms:{ hand:[.056,.76,-.31] } }),
+  },
+  cable_press: {
+    duration:3.2, view:38, props:cables(1.28),
+    base:{
+      hips:[0,.84,.05], torso:[8,0,0],
+      legL:{ foot:[.12,0,.34], knee:[.1,.3,1] }, legR:{ foot:[-.12,0,-.25], knee:[-.1,.3,1] },
+      arms:{ hand:[.31,1.26,.23], elbow:[1,-.5,-.6], thumb:[-1,0,0] },
+    },
+    keys:press({ hand:[.13,1.31,.69], protract:8 }),
+  },
+  svend_press: {
+    duration:3, view:55, props:[{ kind:'plate', at:'hands', r:.115 }],
+    base:{
+      legs:{ foot:[.13,0,.078], knee:[.1,0,1] },
+      arms:{ hand:[.052,1.28,.33], elbow:[.7,-1,0], fingers:[0,0,1], palm:[-1,0,0], grip:0 },
+    },
+    keys:press({ hand:[.052,1.28,.605] }),
+  },
+  incline_fly: {
+    duration:3.6, view:40, props:[INCL,...DB],
+    base:{ ...INCL_POSE, arms:{ in:'world', dir:[.255,1,.08], bend:18, elbow:[1,0,0], thumb:[0,0,-1], protract:-8 } },
+    keys:lower({ arms:{ dir:[1,-.13,.07], elbow:[0,-1,0] } }),
+  },
+  low_cable_fly: {
+    duration:3.5, view:32, props:cables(.13),
+    base:{
+      legs:{ foot:[.15,0,.08], knee:[.1,0,1] },
+      arms:{ dir:[.62,-1,-.47], bend:19, elbow:[.7,0,-1], twist:75 },
+    },
+    keys:press({ dir:[.205,-.19,1], elbow:[1,-.45,0] }),
+  },
+  pullover: {
+    duration:3.7, view:72, props:[BENCH,{ kind:'dumbbell', at:'hands', rot:[0,0,90], pos:[0,-.055,0], r:.08 }],
+    base:{ ...SUPINE, arms:{ hand:[.056,1.07,-.43], elbow:[1,-.35,.1], twist:90 } },
+    keys:[
+      [0,{}],[.26,{ arms:{ hand:[.056,.96,-.84] } },'in'],
+      [.51,{ arms:{ hand:[.056,.64,-1.08] } },'out'],[.58,{ arms:{ hand:[.056,.64,-1.08] } }],
+      [.79,{ arms:{ hand:[.056,.96,-.84] } },'in'],[1,{},'out'],
+    ],
+  },
+  wide_push_up: {
+    duration:3, view:48, props:[],
+    base:{ ...inclinePlank(16.5), legs:toes, arms:{ ...palms, hand:[.39,.035,.4], elbow:[1,.4,-1], fingers:[.4,0,1] } },
+    keys:lower(inclinePlank(2)),
+  },
+  decline_push_up: {
+    duration:3.2, view:68, props:[{ ...BENCH, pos:[.38,0,-.85], rot:[0,90,0] }],
+    base:{
+      hips:[0,.55,-.044], torso:[90,0,0], legs:{ ...toes, foot:[.1,.42,-.95] },
+      arms:{ ...palms, hand:[.22,.035,.45] },
+    },
+    keys:lower({ hips:[0,.32,-.08], torso:[106,0,0], neck:[-12,0,0] }),
+  },
+  archer_push_up: {
+    duration:5.8, view:32, props:[],
+    base:{
+      ...inclinePlank(14.5), legs:toes,
+      arms:{ ...palms, hand:[.485,.035,.37], fingers:[.55,0,.84], elbow:[1,.5,-.6] },
+    },
+    keys:[[0,{}],[.24,archer(1)],[.28,archer(1)],[.5,{}],[.74,archer(-1)],[.78,archer(-1)],[1,{}]],
+  },
+  clap_push_up: {
+    duration:2.4, view:42, props:[],
+    base:{ ...inclinePlank(18), legs:toes, arms:palms },
+    keys:[
+      [0,{}],[.38,inclinePlank(2)],[.53,inclinePlank(18),'in'],
+      [.62,{ ...inclinePlank(28), arms:{ hand:[.028,.27,.37], fingers:[0,0,1], palm:[-1,0,0] } },'out'],
+      [.71,inclinePlank(18),'in'],[.82,inclinePlank(12),'out'],[1,{}],
+    ],
+  },
+  suspension_push_up: {
+    duration:3.4, view:58,
+    props:['handL','handR'].flatMap(at => [
+      { kind:'line', path:[[0,1.95,.79],at], material:'band', r:.012 },
+      { kind:'bar', at, length:.17, r:.016 },
+    ]),
+    base:{ ...inclinePlank(35.5), legs:toes, arms:{ hand:[.18,.35,.39], elbow:[.65,.4,-1], thumb:[0,0,1] } },
+    keys:lower({ ...inclinePlank(15), arms:{ hand:[.34,.37,.32] } }),
   },
 }

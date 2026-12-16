@@ -5,7 +5,7 @@ import { Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { muscles, regions, names, surfaceRegion } from '../src/catalog.js'
-import { exercises, demos, matchesExercise } from '../src/exercises.js'
+import { exercises, demos, groups, matchesExercise } from '../src/exercises.js'
 import { createHead } from '../src/model.js'
 import { poseRig } from '../src/motion.js'
 
@@ -89,6 +89,14 @@ test('library entries have equipment, instructions, distinct targets and local a
   }
   assert.deepEqual(targets,new Set(Object.keys(muscles)))
   for (const id of targets) assert.ok(readFileSync('public/thumbs/'+id+'.png').length)
+})
+
+test('every exercise sits in exactly one movement group of its body area', () => {
+  const listed = Object.entries(groups).flatMap(([area,families]) => Object.values(families).flat().map(id => {
+    assert.equal(exercises[id]?.area,area,id)
+    return id
+  }))
+  assert.deepEqual(listed.sort(),Object.keys(exercises).sort())
 })
 
 test('search combines name, impact zone and any required equipment', () => {

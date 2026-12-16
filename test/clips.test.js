@@ -58,3 +58,29 @@ for (const [id,clip] of Object.entries(clips)) if (clip.keys) {
     assert.ok(travel > .03,id+' moves')
   })
 }
+
+const elbow = side => {
+  const [a,b,c] = ['upper_arm_','forearm_','hand_'].map(name => rig[name+side].getWorldPosition(new Vector3()))
+  return b.clone().sub(a).angleTo(c.sub(b))*180/Math.PI
+}
+const elbows = id => Array.from({ length:41 },(_,i) => { solve(rig,clips[id],i/40); return elbow('l') })
+test('presses finish with straight arms and deadlifts keep them straight', () => {
+  for (const id of ['bench_press','incline_press','chest_press','close_press','band_press','overhead_press','shoulder_press',
+    'machine_shoulder','seated_press','arnold_press','push_press','kettlebell_press','thruster','extension','chin_up','pull_up']) {
+    assert.ok(Math.min(...elbows(id)) < 35,id+' never straightens the arms')
+  }
+  for (const id of ['deadlift','sumo_deadlift','kettlebell_deadlift','romanian','dumbbell_rdl','trap_bar_deadlift']) {
+    assert.ok(Math.max(...elbows(id)) < 35,id+' bends the arms')
+  }
+})
+test('rigid bars and machine arms keep their length', () => {
+  for (const [id,clip] of Object.entries(clips)) if (clip.keys) {
+    const gear = createGear(clip.props), lengths = {}
+    for (let i=0; i<=40; i++) {
+      gear.update(rig,solve(rig,clip,i/40))
+      clip.props?.forEach((prop,n) => prop.kind === 'line' && ['steel','frame'].includes(prop.material)
+        && gear.group.children[n].children.forEach((part,k) => (lengths[n+'.'+k] ??= []).push(part.scale.y)))
+    }
+    for (const all of Object.values(lengths)) assert.ok(Math.max(...all)-Math.min(...all) < .04,id+' stretches its equipment')
+  }
+})

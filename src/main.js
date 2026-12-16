@@ -4,7 +4,7 @@ import {
   ChevronRight, Search, X, Check, SlidersHorizontal, Scan,
 } from 'lucide'
 import { muscles, names } from './catalog'
-import { demos, exercises, matchesExercise } from './exercises'
+import { demos, exercises, groups, matchesExercise } from './exercises'
 import { clips } from './clips'
 import { loadModel } from './model'
 import { createViewer } from './viewer'
@@ -112,11 +112,9 @@ const query = $('#query')
 const zone = $('#zone')
 const gear = $('#gear')
 const all = Object.values(exercises)
-const sortedIds = [...demos, ...Object.keys(exercises).filter(id=>!demos.includes(id))
-  .sort((a,b)=>exercises[a].name.localeCompare(exercises[b].name))]
 const byArea = document.createElement('optgroup')
 byArea.label = 'Body area'
-for (const area of [...new Set(all.map(e=>e.area))].sort()) byArea.append(new Option(area))
+for (const area of Object.keys(groups)) byArea.append(new Option(area))
 const byMuscle = document.createElement('optgroup')
 byMuscle.label = 'Muscle · primary or secondary'
 for (const id of Object.keys(muscles).sort((a,b)=>names[a].localeCompare(names[b]))) {
@@ -137,6 +135,14 @@ function choose(id) {
   select(null)
   reset(exerciseView(focus))
 }
+const areas = $('#areas')
+for (const area of ['',...Object.keys(groups)]) {
+  const button = document.createElement('button')
+  button.textContent = area || 'All'
+  button.value = area
+  button.onclick = ()=>{ zone.value = area; filterLibrary() }
+  areas.append(button)
+}
 const equipmentArt = {
   Barbell: 'M1 12h3m3 0h10m3 0h3M4 6h3v12H4zM17 6h3v12h-3z',
   'EZ curl bar': 'M2 12h4l3-2 3 4 3-4 3 2h4M5 6v12M19 6v12',
@@ -149,9 +155,11 @@ const equipmentArt = {
   'Back extension bench': 'M2 19h20M6 19 17 8m-5 5 6 6M14 5l6 6',
   'Step box': 'M3 7h18v12H3zM3 11h18',
   'Medicine ball': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM6 4q9 8 0 16M18 4q-9 8 0 16',
+  'Weight plate': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
   'Ab wheel': 'M1 12h7m8 0h7M16 12a4 9 0 1 1-8 0 4 9 0 1 1 8 0Z',
   Machine: 'M2 21h20M5 21V3h14v18M5 8h14m-10-5v5m6-5v5M9 21v-8h6v8m-6-4h6',
 }
+const similarArt = { 'Smith machine':'Machine', 'Rowing machine':'Machine', 'Stability ball':'Medicine ball', 'Trap bar':'Barbell', Landmine:'Barbell' }
 function exerciseCard(id, filterMuscle) {
   const {name, area, primary, equipment} = exercises[id]
   const card = document.createElement('button')
@@ -162,7 +170,7 @@ function exerciseCard(id, filterMuscle) {
     <span><strong>${name}</strong><small>${area} · ${primary.map(key=>muscles[key][0]).join(', ')}</small>
     <small class="gear">${equipment.join(' + ')}</small></span>`
   const gear = equipment[0]
-  const d = equipmentArt[gear === 'Smith machine' ? 'Machine' : gear]
+  const d = equipmentArt[similarArt[gear] ?? gear]
   const icon = d ? [['path',{d}]] : gear === 'Bodyweight' ? PersonStanding : Dumbbell
   card.querySelector('.gear').prepend(createElement(icon))
   if (filterMuscle) {
@@ -179,14 +187,29 @@ function exerciseCard(id, filterMuscle) {
   card.onclick = () => card.parentElement === results ? choose(id) : openLibrary()
   return card
 }
+function heading(level, text, count) {
+  const title = document.createElement(level)
+  title.innerHTML = `${text} <small>${count}</small>`
+  return title
+}
 function filterLibrary() {
-  const ids = sortedIds
-    .filter(id=>matchesExercise(exercises[id],query.value,zone.value,gear.value))
-  $('#count').textContent = ids.length + (ids.length === 1 ? ' exercise' : ' exercises')
-  $('#clear').hidden = !(query.value || zone.value || gear.value)
+  let total = 0
   const muscle = muscles[zone.value] ? zone.value : null
-  results.replaceChildren(...ids.map(id=>exerciseCard(id,muscle)))
-  if (!ids.length) results.textContent = 'No exercises match. Try another muscle or clear the filters.'
+  const listing = Object.entries(groups).flatMap(([area,families]) => {
+    let count = 0
+    const cards = Object.entries(families).flatMap(([group,members]) => {
+      const ids = members.filter(id=>matchesExercise(exercises[id],query.value,zone.value,gear.value))
+      count += ids.length
+      return ids.length ? [heading('h4',group,ids.length),...ids.map(id=>exerciseCard(id,muscle))] : []
+    })
+    total += count
+    return count ? [heading('h3',area,count),...cards] : []
+  })
+  for (const button of areas.children) pressed(button,button.value === zone.value)
+  $('#count').textContent = total + (total === 1 ? ' exercise' : ' exercises')
+  $('#clear').hidden = !(query.value || zone.value || gear.value)
+  results.replaceChildren(...listing)
+  if (!total) results.textContent = 'No exercises match. Try another muscle or clear the filters.'
   results.scrollTop = 0
 }
 function openLibrary() {

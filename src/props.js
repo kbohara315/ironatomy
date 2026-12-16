@@ -44,6 +44,7 @@ const builders = {
     const points = [-length/2,-.26,-.17,-.06,.06,.17,.26,length/2].map((x,i) => [x,[0,0,.025,-.025,-.025,.025,0,0][i],0])
     return [...points.slice(1).map((p,i) => between(points[i],p,.013,'steel')), ...loaded(length,plate,.04)]
   },
+  plate: ({ r=.17, width=.045 }) => [rod(width,r,'iron'), rod(width+.006,r*.3,'frame')],
   dumbbell: ({ r=.055 }) => [rod(.13,.014), ...[1,-1].flatMap(s => [rod(.062,r,'iron',s*.093),rod(.012,r*.72,'frame',s*.13)])],
   // The handle passes through the origin and the bell hangs below it.
   kettlebell({ r=.1 }) {
