@@ -71,3 +71,14 @@ S1 and G1 run at the same time. Both code against this:
 ## Status (2026-12-17)
 
 S1, G1 and R1 are done. `firstFrameMs` replaced the old scripted number, which stopped before the new exercise was drawn. After S1 and G1 it is 529 to 745 ms, so no real gain yet. G2 and G3 are done together by one builder.
+
+G2 and G3 are done. Measured with `GPU=1` (Intel UHD 620, 4x CPU slowdown, three runs each):
+
+| Metric | Original | After G3 |
+|---|---|---|
+| Open the library / switch body area | 192 to 201 ms | 18 to 19 ms |
+| Tap until the exercise is drawn | 358 to 390 ms | 116 to 132 ms |
+| Frame rate | 61 | 61 |
+| Download | 2,357 KB | 1,855 KB |
+
+Earlier numbers used software 3D, which hid the gains in slow drawing.
