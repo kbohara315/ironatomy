@@ -9,7 +9,7 @@ import '@ui-sdk/web/select'
 import { toast } from '@ui-sdk/web/toast'
 import { createElement, Play, Pause, SkipBack, SkipForward, Repeat, Ellipsis, Search, X, ChevronDown } from 'lucide'
 import { muscles, names } from './catalog'
-import { demos, exercises, groups, searchScore } from './exercises'
+import { exercises, groups, searchScore } from './exercises'
 import { equipment, idFromHash, load, remember, save, sections } from './library'
 import { clips } from './clips'
 import { loadModel } from './model'
@@ -427,6 +427,7 @@ async function init() {
     viewer.attach(model)
     layers.disabled = play.disabled = scrub.disabled = $('#prev').disabled = $('#next').disabled = false
     choose(active, !reduced, 'replace')
+    cacheFiles().catch(console.warn)
   } catch (error) {
     failed(error, 'Anatomy failed to load.')
   }
@@ -437,4 +438,10 @@ $('canvas').addEventListener('webglcontextlost', () => {
 })
 init()
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(reg => reg.active.postMessage([location.href, ...performance.getEntriesByType('resource').map(entry => entry.name)])))
+// Once everything is loaded, hand the list to the service worker so the next visit works offline.
+async function cacheFiles() {
+  if (!import.meta.env.PROD || !navigator.serviceWorker) return
+  await navigator.serviceWorker.register('./sw.js')
+  const { active } = await navigator.serviceWorker.ready
+  active.postMessage([location.href, ...performance.getEntriesByType('resource').map(entry => entry.name)])
+}
