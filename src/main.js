@@ -1,8 +1,12 @@
-import {
-  createElement, PersonStanding, Dumbbell, Mouse, CircleHelp, BicepsFlexed, Bone, Tag, Plus,
-  Minus, Move, RotateCcw, Maximize, Minimize, Play, Pause, Repeat, BookOpen, ChevronDown,
-  ChevronRight, Search, X, Check, SlidersHorizontal, Scan,
-} from 'lucide'
+import '@ui-sdk/web/drawer'
+import '@ui-sdk/web/segmented-control'
+import '@ui-sdk/web/slider'
+import '@ui-sdk/web/tabs'
+import '@ui-sdk/web/toggle'
+import '@ui-sdk/web/menu'
+import '@ui-sdk/web/dialog'
+import { toast } from '@ui-sdk/web/toast'
+import { createElement, Play, Pause, SkipBack, SkipForward, Repeat, Ellipsis, Search, X } from 'lucide'
 import { muscles, names } from './catalog'
 import { demos, exercises, groups, matchesExercise } from './exercises'
 import { clips } from './clips'
@@ -10,425 +14,268 @@ import { loadModel } from './model'
 import { createViewer } from './viewer'
 
 const $ = selector => document.querySelector(selector)
-const icons = {
-  tools:SlidersHorizontal, person:PersonStanding, weight:Dumbbell, mouse:Mouse, help:CircleHelp, biceps:BicepsFlexed,
-  bone:Bone, tag:Tag, plus:Plus, minus:Minus, move:Move, reset:RotateCcw, expand:Maximize,
-  play:Play, repeat:Repeat, book:BookOpen, next:ChevronRight, down:ChevronDown, search:Search, close:X,
-}
+const icons = { play:Play, prev:SkipBack, next:SkipForward, repeat:Repeat, more:Ellipsis, search:Search, close:X }
 document.querySelectorAll('[data-icon]').forEach(i => i.replaceWith(createElement(icons[i.dataset.icon])))
-function pressed(button,on) {
-  button.setAttribute('aria-pressed',on)
+
+const [drawer, stage, play, scrub, results, query, gear, views, layers] =
+  ['ui-drawer', '#stage', '#play', '#scrub', '#results', '#query', '#gear', '#views', '#layers'].map($)
+const wide = matchMedia('(min-width: 821px)')
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+let viewer, model, selected, active = 'push_up', area = exercises[active].area, mode = 'muscular'
+let labels = true, loop = true, rate = 1, playing = false, demo = false, progress = 0, previous, frame, ids = []
+
+// Sheet height and snap points depend on the safe-area insets (read from a probe element).
+const probe = getComputedStyle($('#inset')), root = document.documentElement.style
+let sheetHeight
+function snaps() {
+  sheetHeight = innerHeight - (wide.matches ? 0 : 56 + parseFloat(probe.paddingTop))
+  root.setProperty('--h', sheetHeight + 'px')
+  drawer.setAttribute('snap-points', wide.matches ? '1' : `${132 + parseFloat(probe.paddingBottom)}px,0.5,1`)
 }
-function toggle(button) {
-  const on = button.getAttribute('aria-pressed') !== 'true'
-  pressed(button,on)
-  return on
-}
-const play = $('#play')
-const scrub = $('#scrub')
-const notice = $('#notice')
-let viewer, selected, active = 'push_up', mode = 'muscular'
-let exploring = false, labels = true, loop = true, rate = 1
-let playing = false, demo = false, progress = 0, previous, frame
-function message(text,retry) {
-  notice.hidden = !text
-  notice.querySelector('span').textContent = text
-  const button = notice.querySelector('button')
-  button.hidden = !retry
-  button.onclick = retry
-}
+snaps()
+
 function repaint() {
-  const exercise = exploring ? null : exercises[active]
-  viewer?.paint(mode,exercise,selected)
-  const targets = exercise ? [...exercise.primary,...exercise.secondary] :
-    ['pecs','quads','traps','calves','biceps','latissimus_dorsi','rectus_abdominis']
-  const ids = selected ? [selected] : mode === 'skeletal' ? ['skull','ribs','femur','scapula','hip_bone'] : targets
-  viewer?.labels(labels && !demo ? ids : [],exercise?.secondary ?? [])
-  $('#labels').disabled = demo
-  $('#labels').title = demo ? 'Reset to standing to see labels' : 'Show labels'
+  const exercise = exercises[active]
+  viewer?.paint(mode, exercise, selected)
+  const tagged = selected ? [selected] : mode === 'skeletal' ? ['skull','ribs','femur','scapula','hip_bone'] : [...exercise.primary, ...exercise.secondary]
+  viewer?.labels(labels && !demo ? tagged : [], exercise.secondary)
   $('#selection').hidden = !selected
-  $('#selection span').textContent = names[selected] ?? ''
+  if (selected) {
+    $('#selection strong').textContent = names[selected]
+    $('#selection p').textContent = muscles[selected]?.[2] ?? ''
+  }
+  for (const b of $('#targets').children) b.setAttribute('aria-pressed', b.dataset.id === selected)
 }
-function target(id,thumbnail) {
-  const button = document.createElement('button')
-  pressed(button,selected === id)
-  button.className = 'target'
-  button.dataset.id = id
-  const [name,area] = muscles[id]
-  button.innerHTML = (thumbnail ? `<img alt="" src="thumbs/${id}.png">` : '') +
-    `<span>${name}<small>${area}</small></span>`
-  button.append(createElement(ChevronRight))
-  button.onclick = () => select(id,true)
-  return button
-}
-function select(id,fromList=false) {
+function select(id, fromList = false) {
   if (id && id === selected) id = null
   if (id) pause()
-  if (fromList && id && mode==='skeletal') setMode('muscular')
+  if (fromList && id && mode === 'skeletal') setMode('muscular')
   selected = id
-  if (fromList && id) {
-    if (innerWidth <= 820 && stage.getBoundingClientRect().top < 0) stage.scrollIntoView({block:'start'})
-    reset(muscles[id][3] ?? 'front')
-  }
-  document.querySelectorAll('.description').forEach(p=>p.remove())
-  document.querySelectorAll('.target').forEach(b=>{
-    const chosen = b.dataset.id===selected
-    pressed(b,chosen)
-    if (chosen) {
-      const p = document.createElement('p')
-      p.className = 'description'
-      p.textContent = muscles[id][2]
-      b.after(p)
-    }
-  })
-  repaint()
+  if (fromList && id) reset(muscles[id][3] ?? 'front')
+  else repaint()
 }
-$('#selection button').onclick = ()=>select(null)
+$('#selection button').onclick = () => select(null)
 const seconds = () => clips[active]?.duration ?? 3
-function showTargets() {
-  const exercise = exercises[active]
-  $('#exercise-name').textContent = exercise.name
-  const featured = demos.includes(active)
-  $('#duration').textContent = '0:0' + Math.round(seconds())
-  $('#demo-gear').textContent = featured ? exercise.equipment.join(' + ') : ''
-  $('#options').hidden = !featured
-  $('#chosen').hidden = featured
-  if (!featured) $('#chosen').replaceChildren(exerciseCard(active))
-  for (const option of $('#options').children) pressed(option,option.dataset.id === active)
-  const list = $('#targets')
-  list.replaceChildren()
-  for (const role of ['primary','secondary']) {
-    if (!exercise[role].length) continue
-    const title = document.createElement('div')
-    title.className = 'role '+role
-    title.textContent = role === 'primary' ? 'Primary' : 'Secondary'
-    list.append(title,...exercise[role].map(id=>target(id,true)))
-  }
-  $('#steps').innerHTML = exercise.steps.map(step=>`<li>${step}</li>`).join('')
-}
-const catalog = $('#catalog')
-const results = $('#results')
-const query = $('#query')
-const zone = $('#zone')
-const gear = $('#gear')
-const all = Object.values(exercises)
-const byArea = document.createElement('optgroup')
-byArea.label = 'Body area'
-for (const area of Object.keys(groups)) byArea.append(new Option(area))
-const byMuscle = document.createElement('optgroup')
-byMuscle.label = 'Muscle · primary or secondary'
-for (const id of Object.keys(muscles).sort((a,b)=>names[a].localeCompare(names[b]))) {
-  byMuscle.append(new Option(names[id],id))
-}
-zone.append(byArea,byMuscle)
-for (const item of [...new Set(all.flatMap(e=>e.equipment))].sort()) gear.add(new Option(item))
-$('#browse span').textContent = all.length
 
-function choose(id) {
-  const focus = catalog.open && muscles[zone.value] ? zone.value : exercises[id].primary[0]
-  if (catalog.open) catalog.close()
-  active = id
-  if (mode === 'skeletal') setMode('muscular')
-  showTargets()
-  $('aside').scrollTop = 0
-  if (innerWidth <= 820 && stage.getBoundingClientRect().top < 0) stage.scrollIntoView({block:'start'})
-  select(null)
-  reset(exerciseView(focus))
+function showExercise() {
+  const exercise = exercises[active]
+  $('#name').textContent = exercise.name
+  $('#targets').replaceChildren(...['primary', 'secondary'].flatMap(role => exercise[role].map(id => {
+    const button = document.createElement('button')
+    button.className = role
+    button.dataset.id = id
+    button.innerHTML = `<strong>${muscles[id][0]}</strong><small>${role === 'primary' ? 'Primary' : 'Secondary'} · ${muscles[id][1]}</small>`
+    button.onclick = () => select(id, true)
+    return button
+  })))
+  $('#steps').innerHTML = exercise.steps.map(step => `<li>${step}</li>`).join('')
 }
-const areas = $('#areas')
-for (const area of ['',...Object.keys(groups)]) {
-  const button = document.createElement('button')
-  button.textContent = area || 'All'
-  button.value = area
-  button.onclick = ()=>{ zone.value = area; filterLibrary() }
-  areas.append(button)
+function markCurrent() {
+  results.querySelector('[aria-current]')?.removeAttribute('aria-current')
+  results.querySelector(`[data-id=${active}]`)?.setAttribute('aria-current', 'true')
 }
-const equipmentArt = {
-  Barbell: 'M1 12h3m3 0h10m3 0h3M4 6h3v12H4zM17 6h3v12h-3z',
-  'EZ curl bar': 'M2 12h4l3-2 3 4 3-4 3 2h4M5 6v12M19 6v12',
-  Kettlebell: 'M7 10C3 3 7 2 12 2s9 1 5 8M8 21a7 7 0 1 1 8 0z',
-  'Cable machine': 'M3 21h10M5 21V3h12a3 3 0 0 1 3 3v6m-3 3 3-3 2 3M9 3v10M5 13h8v8M5 17h8',
-  'Resistance band': 'M4 13 13 4a5 5 0 0 1 7 7l-9 9a5 5 0 0 1-7-7Zm3 2 8-8a1.4 1.4 0 0 1 2 2l-8 8a1.4 1.4 0 0 1-2-2Z',
-  'Pull-up bar': 'M2 6h20M5 6v14M19 6v14M9 6v3m6-3v3',
-  'Parallel bars': 'M2 19V7h12v4m-4 10V11h12v10',
-  Bench: 'M2 10h20v4H2zM6 14l-2 6m14-6 2 6',
-  'Back extension bench': 'M2 19h20M6 19 17 8m-5 5 6 6M14 5l6 6',
-  'Step box': 'M3 7h18v12H3zM3 11h18',
-  'Medicine ball': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM6 4q9 8 0 16M18 4q-9 8 0 16',
-  'Weight plate': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
-  'Ab wheel': 'M1 12h7m8 0h7M16 12a4 9 0 1 1-8 0 4 9 0 1 1 8 0Z',
-  Machine: 'M2 21h20M5 21V3h14v18M5 8h14m-10-5v5m6-5v5M9 21v-8h6v8m-6-4h6',
-}
-const similarArt = { 'Smith machine':'Machine', 'Rowing machine':'Machine', 'Stability ball':'Medicine ball', 'Trap bar':'Barbell', Landmine:'Barbell' }
-function exerciseCard(id, filterMuscle) {
-  const {name, area, primary, equipment} = exercises[id]
-  const card = document.createElement('button')
-  card.className = 'exercise-card'
+
+const cardTemplate = document.createElement('button')
+cardTemplate.className = 'exercise-card'
+cardTemplate.innerHTML = '<img loading="lazy" alt=""><span><strong></strong><small></small><small></small></span>'
+function exerciseCard(id) {
+  const { name, area, primary, equipment } = exercises[id]
+  const card = cardTemplate.cloneNode(true)
+  const [img, title, muscle, gear] = card.querySelectorAll('img, strong, small')
   card.dataset.id = id
-  const demo = demos.includes(id)
-  card.innerHTML = `<img loading="lazy" alt="" src="thumbs/${demo ? id : primary[0]}.png">
-    <span><strong>${name}</strong><small>${area} · ${primary.map(key=>muscles[key][0]).join(', ')}</small>
-    <small class="gear">${equipment.join(' + ')}</small></span>`
-  const gear = equipment[0]
-  const d = equipmentArt[similarArt[gear] ?? gear]
-  const icon = d ? [['path',{d}]] : gear === 'Bodyweight' ? PersonStanding : Dumbbell
-  card.querySelector('.gear').prepend(createElement(icon))
-  if (filterMuscle) {
-    const label = card.querySelector('small')
-    const main = primary.includes(filterMuscle)
-    label.className = main ? 'role primary' : 'role secondary'
-    label.textContent = (main ? 'Primary' : 'Secondary') + ' · ' + names[filterMuscle]
-  }
-  if (demo) {
-    card.querySelector('img').style.objectFit = 'contain'
-  }
-  if (id === active) card.setAttribute('aria-current','true')
-  card.append(createElement(ChevronRight))
-  card.onclick = () => card.parentElement === results ? choose(id) : openLibrary()
+  img.src = `thumbs/${demos.includes(id) ? id : primary[0]}.png`
+  title.textContent = name
+  muscle.textContent = `${area} · ${primary.map(key => muscles[key][0]).join(', ')}`
+  gear.textContent = equipment.join(' + ')
   return card
 }
-function heading(level, text, count) {
-  const title = document.createElement(level)
-  title.innerHTML = `${text} <small>${count}</small>`
-  return title
+// Only the chosen body area is drawn; a search or equipment filter looks across all areas.
+function renderList() {
+  const search = query.value.trim() || gear.value
+  const families = (search ? Object.values(groups) : [groups[area]]).flatMap(Object.entries)
+    .map(([family, members]) => [family, members.filter(id => matchesExercise(exercises[id], query.value, '', gear.value))])
+    .filter(([, members]) => members.length)
+  ids = families.flatMap(([, members]) => members)
+  results.scrollTop = 0 // before the swap, so no layout is forced
+  results.replaceChildren(...families.flatMap(([family, members]) => {
+    const heading = document.createElement('h3')
+    heading.textContent = family
+    return [heading, ...members.map(exerciseCard)]
+  }))
+  if (!ids.length) results.textContent = 'No exercises match. Try another search or equipment.'
+  $('#count').textContent = search ? ids.length + (ids.length === 1 ? ' exercise' : ' exercises') : ''
+  markCurrent()
 }
-function filterLibrary() {
-  let total = 0
-  const muscle = muscles[zone.value] ? zone.value : null
-  const listing = Object.entries(groups).flatMap(([area,families]) => {
-    let count = 0
-    const cards = Object.entries(families).flatMap(([group,members]) => {
-      const ids = members.filter(id=>matchesExercise(exercises[id],query.value,zone.value,gear.value))
-      count += ids.length
-      return ids.length ? [heading('h4',group,ids.length),...ids.map(id=>exerciseCard(id,muscle))] : []
-    })
-    total += count
-    return count ? [heading('h3',area,count),...cards] : []
-  })
-  for (const button of areas.children) pressed(button,button.value === zone.value)
-  $('#count').textContent = total + (total === 1 ? ' exercise' : ' exercises')
-  $('#clear').hidden = !(query.value || zone.value || gear.value)
-  results.replaceChildren(...listing)
-  if (!total) results.textContent = 'No exercises match. Try another muscle or clear the filters.'
-  results.scrollTop = 0
+
+const areas = $('#areas')
+areas.append(...Object.keys(groups).map(name => {
+  const chip = document.createElement('ui-toggle')
+  chip.setAttribute('value', name)
+  chip.innerHTML = `<button>${name}</button>`
+  return chip
+}))
+areas.value = [area]
+areas.addEventListener('valuechange', e => {
+  area = e.detail.value[0]
+  query.value = gear.value = ''
+  renderList()
+})
+for (const item of [...new Set(Object.values(exercises).flatMap(e => e.equipment))].sort()) gear.add(new Option(item))
+$('#filters').oninput = renderList
+results.onclick = e => {
+  const card = e.target.closest('.exercise-card')
+  if (card && model) choose(card.dataset.id)
 }
-function openLibrary() {
-  pause()
-  filterLibrary()
-  catalog.showModal()
+
+function choose(id, run = true) {
+  active = id
+  area = exercises[id].area
+  selected = null
+  demo = true
+  if (mode === 'skeletal') setMode('muscular')
+  if (!ids.includes(id)) {
+    areas.value = [area]
+    query.value = gear.value = ''
+    renderList()
+  } else markCurrent()
+  showExercise()
+  results.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
+  repaint()
+  viewer.view('demo', id, clips[id])
+  seek(0)
+  if (run) start()
+  else pause()
+  if (drawer.snapPoint === 1 && !wide.matches) {
+    drawer.snapPoint = 0.5 // Programmatic moves fire no snappointchange.
+    cover(0.5)
+  }
 }
-$('#browse').onclick = openLibrary
-catalog.oninput = filterLibrary
-$('#clear').onclick = ()=>{
-  query.value = zone.value = gear.value = ''
-  filterLibrary()
+function step(direction) {
+  if (ids.length) choose(ids[ids.includes(active) ? (ids.indexOf(active) + direction + ids.length) % ids.length : 0])
 }
-for (const id of demos) {
-  const exercise = exercises[id]
-  const button = document.createElement('button')
-  button.className = 'option'
-  button.dataset.id = id
-  button.innerHTML = `<img src="thumbs/${id}.png" alt=""><span>${exercise.name}<small>${exercise.area} · ${exercise.equipment.join(' + ')}</small></span>`
-  button.append(createElement(Check))
-  button.onclick = ()=>choose(id)
-  $('#options').append(button)
-}
-showTargets()
-function search() {
-  const text = $('#search').value.toLowerCase().trim()
-  const ids = Object.keys(muscles).filter(id=>muscles[id].slice(0,2).join(' ').toLowerCase().includes(text))
-  $('#muscle-list').replaceChildren(...ids.map(id=>target(id,false)))
-  if (!ids.length) $('#muscle-list').textContent = 'No matching muscles.'
-}
-$('#search').oninput = search
-search()
-function workspace(anatomy) {
-  exploring = anatomy
-  pressed($('#anatomy'),anatomy)
-  pressed($('#exercises'),!anatomy)
-  $('#explorer').hidden = !anatomy
-  $('#library').hidden = anatomy
-  $('aside').scrollTop = 0
-  select(null)
-  reset()
-}
-$('#anatomy').onclick = ()=>workspace(true)
-$('#exercises').onclick = ()=>workspace(false)
+$('#prev').onclick = () => step(-1)
+$('#next').onclick = () => step(1)
+let swipe
+const player = $('#player')
+player.onpointerdown = e => { swipe = e.target.closest('ui-slider, button') ? null : e.clientX }
+document.addEventListener('pointerup', e => {
+  if (swipe != null && Math.abs(e.clientX - swipe) > 48) step(e.clientX < swipe ? 1 : -1)
+  swipe = null
+})
 
 function seek(t) {
   progress = t
-  scrub.value = Math.round(t*1000)
-  scrub.setAttribute('aria-valuetext', (t*seconds()).toFixed(1)+' of '+seconds()+' seconds')
-  scrub.style.setProperty('--pos',t*100+'%')
-  $('#current').textContent = '0:0' + Math.floor(t*seconds())
-  viewer?.pose(demo ? clips[active] : null,t)
+  scrub.value = Math.round(t * 1000)
+  viewer?.pose(demo ? clips[active] : null, t)
 }
-function pause() {
-  viewer?.playback(false)
-  playing = false
+scrub.format = value => (value / 1000 * seconds()).toFixed(1) + ' of ' + seconds() + ' seconds'
+function setPlaying(on) {
+  playing = on
+  viewer?.playback(on)
   cancelAnimationFrame(frame)
-  play.replaceChildren(createElement(Play))
-  play.setAttribute('aria-label','Play animation')
+  play.replaceChildren(createElement(on ? Pause : Play))
+  play.setAttribute('aria-label', on ? 'Pause' : 'Play')
 }
+const pause = () => setPlaying(false)
 function tick(now) {
-  const next = progress + (now - (previous ?? now))*rate/(seconds()*1000)
+  const next = progress + (now - (previous ?? now)) * rate / (seconds() * 1000)
   previous = now
-  if (next>=1 && !loop) {
+  if (next >= 1 && !loop) {
     seek(1)
-    pause()
-    return
+    return pause()
   }
-  seek(next%1)
+  seek(next % 1)
   frame = requestAnimationFrame(tick)
 }
 function begin() {
   if (demo) return
   demo = true
   select(null)
-  viewer.view('demo',active,clips[active])
+  viewer.view('demo', active, clips[active])
 }
-play.onclick = ()=>{
-  if (playing) return pause()
+function start() {
   begin()
-  seek(progress===1 ? 0 : progress)
-  playing = true
-  viewer.playback(true)
-  play.replaceChildren(createElement(Pause))
-  play.setAttribute('aria-label','Pause animation')
+  seek(progress === 1 ? 0 : progress)
+  setPlaying(true)
   previous = null
   frame = requestAnimationFrame(tick)
 }
-scrub.oninput = ()=>{
+play.onclick = () => playing ? pause() : start()
+scrub.addEventListener('valuechange', e => {
   pause()
   begin()
-  seek(Number(scrub.value)/1000)
+  seek(e.detail.value / 1000)
+})
+$('#speed').onclick = e => {
+  rate = rate === 2 ? .5 : rate + .5
+  e.currentTarget.textContent = rate + '×'
 }
-$('#speed').onclick = e=>{
-  rate = rate===2 ? .5 : rate+.5
-  e.currentTarget.textContent = rate+'×'
-}
-$('#repeat').onclick = e=>{ loop = toggle(e.currentTarget) }
-function exerciseView(muscle) {
-  if (muscle === 'deltoid_lateral') return 'shoulder'
-  if (muscles[muscle][3] === 'back') return 'back'
-  return exercises[active].upperBody && mode === 'muscular' ? 'portrait' : 'front'
-}
+$('#loop').addEventListener('pressedchange', e => { loop = e.detail.value })
+
 function reset(view) {
-  $('#player').hidden = exploring
-  $('#camera-row').classList.toggle('solo',exploring)
-  view ??= exploring ? 'front' : exerciseView(exercises[active].primary[0])
+  view ??= exercises[active].upperBody && mode === 'muscular' ? 'portrait' : 'front'
   pause()
   demo = false
   repaint()
   viewer?.view(view)
   seek(0)
 }
-$('#reset').onclick = ()=>{
-  cameraTools(false)
-  pressed($('#pan'),false)
-  viewer?.pan(false)
-  select(null)
-  reset()
-}
-$('#plus').onclick = ()=>viewer?.zoom(1.25)
-$('#minus').onclick = ()=>viewer?.zoom(.8)
-$('#pan').onclick = e=>viewer?.pan(toggle(e.currentTarget))
-$('#labels').onclick = e=>{
-  labels = toggle(e.currentTarget)
-  repaint()
-}
-for (const button of $('#views').children) button.onclick = ()=>demo ? viewer.view(button.dataset.view,active,clips[active]) : viewer?.view(button.dataset.view)
-function setMode(layer) {
+views.addEventListener('valuechange', e => demo ? viewer.view(e.detail.value, active, clips[active]) : viewer?.view(e.detail.value))
+async function setMode(layer) {
+  try { await model?.need?.(layer) } catch (error) { return failed(error, 'That layer failed to load.') }
   mode = layer
-  for (const b of $('#layers').children) pressed(b,b.dataset.mode===mode)
+  layers.value = layer
   select(null)
   seek(progress)
 }
-for (const b of $('#layers').children) b.onclick = ()=>setMode(b.dataset.mode)
-
-const stage = $('#stage')
-const tools = $('#tools-toggle')
-function cameraTools(open) {
-  tools.setAttribute('aria-expanded',open)
-  $('#camera-tools').classList.toggle('open',open)
-}
-tools.onclick = () => cameraTools(tools.getAttribute('aria-expanded') !== 'true')
-document.addEventListener('pointerdown',e=>{
-  if (tools.getAttribute('aria-expanded') === 'true' && !e.target.closest('#camera-tools,#tools-toggle')) cameraTools(false)
+layers.addEventListener('valuechange', e => setMode(e.detail.value))
+$('#more').addEventListener('action', e => {
+  const action = { in:() => viewer.zoom(1.25), out:() => viewer.zoom(.8), reset:() => { select(null); reset() }, help:() => { $('#about').open = true } }[e.detail.value]
+  action?.()
 })
-$('#framing').onclick = () => {
-  if (!viewer?.toggleFraming()) $('#reset').click()
-}
-const expand = $('#expand')
-function expanded() {
-  const on = document.fullscreenElement || stage.classList.contains('expanded')
-  expand.replaceChildren(createElement(on ? Minimize : Maximize))
-  expand.title = on ? 'Exit full screen' : 'Full screen'
-  expand.setAttribute('aria-label',expand.title)
-}
-document.onfullscreenchange = expanded
-expand.onclick = async ()=>{
-  cameraTools(false)
-  if (document.fullscreenElement) return document.exitFullscreen()
-  if (document.fullscreenEnabled && !stage.classList.contains('expanded')) {
-    try { await stage.requestFullscreen(); return } catch { /* Embedded browsers may deny fullscreen. */ }
-  }
-  stage.classList.toggle('expanded')
-  expanded()
-}
-document.addEventListener('keydown',e=>{
-  if (e.key==='Escape') cameraTools(false)
-  if (e.key==='Escape' && stage.classList.contains('expanded')) expand.click()
-})
-function guide(about) {
-  $('#instructions').hidden = about
-  $('#credits').hidden = !about && innerWidth>600
-  $('#guide').showModal()
-}
-$('#controls').onclick = ()=>guide(false)
-$('#about').onclick = ()=>guide(innerWidth>600)
-document.querySelector('details').ontoggle = e=>{
-  if (e.currentTarget.open) e.currentTarget.scrollIntoView({block:'nearest'})
-}
+$('[value=labels]').addEventListener('checkedchange', e => { labels = e.detail.value; repaint() })
+$('[value=pan]').addEventListener('checkedchange', e => viewer?.pan(e.detail.value))
 
+// Tell the viewer how much of the stage the sheet covers.
+function cover(point = drawer.snapPoint ?? .5) {
+  const seen = Math.min(parseFloat(point) * (String(point).endsWith('px') ? 1 : innerHeight), sheetHeight)
+  const px = wide.matches ? 0 : seen
+  root.setProperty('--seen', seen + 'px')
+  stage.style.setProperty('--inset', px + 'px')
+  if (viewer?.inset) viewer.inset(px)
+  else stage.style.setProperty('--fit', px + 'px')
+}
+drawer.addEventListener('snappointchange', e => cover(e.detail.value))
+addEventListener('resize', () => { snaps(); cover() })
+
+function failed(error, text) {
+  console.error(error)
+  $('#name').textContent = 'Anatomy unavailable'
+  toast(text, { duration: Infinity, action: { label: 'Retry', onAction: () => location.reload() } })
+}
 async function init() {
-  let model
-  play.disabled = scrub.disabled = true
-  const simple = $('[data-mode=simplified]')
-  simple.disabled = true
+  renderList()
   try {
-    viewer = createViewer(select,view=>{
-      for (const b of $('#views').children) pressed(b,b.dataset.view===view)
-    },framing=>{
-      const button = $('#framing')
-      const [icon,label] = framing === 'detail' ? [PersonStanding,'Show full body']
-        : framing === 'full' ? [Scan,'Focus on upper body'] : [RotateCcw,'Reset view and pose']
-      button.replaceChildren(createElement(icon))
-      button.setAttribute('aria-label',label)
-    })
-    model = await loadModel()
-    viewer.attach(model)
-    reset()
-    message()
+    viewer = createViewer(select, view => { views.value = ['front', 'side', 'back'].includes(view) ? view : null }, () => {})
+    cover()
   } catch (error) {
-    console.error(error)
-    message(viewer ? 'Anatomy failed to load.' : 'Unable to start 3D. Enable WebGL 2 and reload.',()=>location.reload())
-    return
+    return failed(error, 'Unable to start 3D. Enable WebGL 2 and reload.')
   }
   try {
-    await Promise.all([model.loadSimple(), ...['push_up','squat'].map(async id=>{
-      const response = await fetch('models/'+id+'.json')
+    [model] = await Promise.all([loadModel(), ...['push_up', 'squat'].map(async id => {
+      const response = await fetch('models/' + id + '.json')
       if (!response.ok) throw Error('Missing exercise motion')
       clips[id] = await response.json()
     })])
-    simple.disabled = play.disabled = scrub.disabled = false
+    viewer.attach(model)
+    play.disabled = scrub.disabled = $('#prev').disabled = $('#next').disabled = false
+    choose(active, !reduced)
   } catch (error) {
-    console.error(error)
-    message('Some viewer assets did not load.',()=>location.reload())
+    failed(error, 'Anatomy failed to load.')
   }
 }
-$('canvas').addEventListener('webglcontextlost',()=>{
+$('canvas').addEventListener('webglcontextlost', () => {
   pause()
-  message('3D rendering was interrupted.',()=>location.reload())
+  failed(Error('webglcontextlost'), '3D rendering was interrupted.')
 })
 init()
