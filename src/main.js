@@ -222,7 +222,7 @@ function reset(view) {
 }
 views.addEventListener('valuechange', e => demo ? viewer.view(e.detail.value, active, clips[active]) : viewer?.view(e.detail.value))
 async function setMode(layer) {
-  try { await model?.need?.(layer) } catch (error) { return failed(error, 'That layer failed to load.') }
+  try { await model?.need(layer) } catch (error) { return failed(error, 'That layer failed to load.') }
   mode = layer
   layers.value = layer
   select(null)
@@ -242,8 +242,7 @@ function cover(point = drawer.snapPoint ?? .5) {
   const px = wide.matches ? 0 : seen
   root.setProperty('--seen', seen + 'px')
   stage.style.setProperty('--inset', px + 'px')
-  if (viewer?.inset) viewer.inset(px)
-  else stage.style.setProperty('--fit', px + 'px')
+  viewer?.inset(px + 62) // The view buttons sit above the sheet.
 }
 drawer.addEventListener('snappointchange', e => cover(e.detail.value))
 addEventListener('resize', () => { snaps(); cover() })

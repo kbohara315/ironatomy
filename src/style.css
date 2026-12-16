@@ -26,7 +26,7 @@ h2 { font: 800 18px/1.3 'Manrope Variable', sans-serif; letter-spacing: -.5px; m
 
 /* Stage */
 #stage { position: fixed; inset: 0 var(--panel) 0 0; overflow: hidden; background: radial-gradient(ellipse at 50% 42%,#fafbfcbb,transparent 70%), radial-gradient(#dce0e3 .78px,transparent .95px) 50% 50% / 19px 19px, #f5f6f7 }
-#viewport { position: absolute; inset: 0 0 var(--fit,0px); overflow: hidden }
+#viewport { position: absolute; inset: 0; overflow: hidden }
 #viewport.classic { background: radial-gradient(ellipse at 45% 45%, #faf5ec 0%, #ede3da 61%, #dfd2c6 100%) }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab }
 canvas:active { cursor: grabbing!important }
@@ -50,7 +50,7 @@ canvas:active { cursor: grabbing!important }
 /* Floating controls */
 .top { position: absolute; inset: var(--top) 8px auto; display: flex; align-items: center; gap: 8px }
 .top img { width: 32px }
-#more { margin-left: auto }
+#more { display: block; margin-left: auto }
 .top button, #selection { background: #fff; border: 1px solid #e2e3e6; border-radius: 14px; box-shadow: 0 2px 5px #20263207, 0 5px 18px #20263206 }
 ui-segmented-control { position: relative; display: inline-flex; padding: 3px; gap: 1px; background: #fff; border: 1px solid #e2e3e6; border-radius: 14px; box-shadow: 0 2px 5px #20263207, 0 5px 18px #20263206 }
 ui-segmented-control-item { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 11px; color: #62666e; font-size: 14px; font-weight: 550; cursor: pointer; user-select: none; transition: color .15s }
@@ -78,7 +78,7 @@ ui-drawer-handle button::after { content: ''; width: 40px; height: 5px; border-r
 ui-slider-control { display: block; padding: 14px 0; cursor: pointer; touch-action: none }
 ui-slider-track { position: relative; display: block; height: 5px; border-radius: 3px; background: #e4e5e8 }
 ui-slider-indicator { display: block; height: 100%; border-radius: 3px; background: var(--accent) }
-ui-slider-thumb { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px #fff, 0 1px 4px #0004 }
+ui-slider-thumb { position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px #fff, 0 1px 4px #0004 }
 ui-slider-thumb:has(:focus-visible) { outline: 3px solid #ed643c; outline-offset: 5px }
 #speed { font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; border-left: 1px solid var(--line) }
 #loop button { color: var(--muted) }
@@ -104,7 +104,7 @@ ui-tabs-panel[value=details] { overflow-y: auto; padding: 0 16px calc(var(--h) -
 #filters select { min-height: 44px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; font-size: 16px; background: #fff }
 #count { grid-column: 1/-1; color: var(--muted); font-size: 13px }
 #count:empty { display: none }
-#results { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 8px; padding: 0 12px calc(var(--h) - var(--seen) + 12px + env(safe-area-inset-bottom)) }
+#results { scroll-padding: 40px 0 calc(var(--h) - var(--seen) + 12px + env(safe-area-inset-bottom)); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 8px; padding: 0 12px calc(var(--h) - var(--seen) + 12px + env(safe-area-inset-bottom)) }
 #results h3 { margin-top: 8px; font-size: 13px; color: var(--muted); font-weight: 650; letter-spacing: .02em; text-transform: uppercase }
 .exercise-card { content-visibility: auto; contain-intrinsic-size: auto 76px; display: grid; grid-template-columns: 60px 1fr; justify-content: stretch; text-align: left; gap: 12px; min-height: 76px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; line-height: 1.35 }
 .exercise-card img { width: 60px; height: 60px; background: #f7f3ed; border-radius: 9px; object-fit: cover }
