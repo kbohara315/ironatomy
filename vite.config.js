@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { resolve } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 
 const run = promisify(execFile)
@@ -10,9 +10,14 @@ export default defineConfig({
   plugins:[{
     name:'version-service-worker',
     apply:'build',
-    async closeBundle() {
-      const sw = await readFile('dist/sw.js','utf8')
-      await writeFile('dist/sw.js',sw.replace('__BUILD_VERSION__',randomUUID()))
+    // The app shell is saved for offline use. Pictures and other alphabets are saved when first shown.
+    async writeBundle({ dir }, bundle) {
+      const files = ['./',...Object.keys(bundle).filter(name => /\.(js|css)$|-latin-wght/.test(name)),
+        ...['anatomy','shorts','skeletal'].map(name => 'models/'+name+'.glb'),'mark.svg']
+      const hash = createHash('sha256')
+      for (const name of (await readdir(dir,{ recursive:true })).sort()) if (/\.\w+$/.test(name)) hash.update(name).update(await readFile(resolve(dir,name)))
+      const sw = await readFile(resolve(dir,'sw.js'),'utf8')
+      await writeFile(resolve(dir,'sw.js'),sw.replace('__VERSION__',hash.digest('hex').slice(0,12)).replace("['__FILES__']",JSON.stringify(files)))
     },
   },{
     name:'exercise-fits',

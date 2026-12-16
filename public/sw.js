@@ -1,22 +1,28 @@
-// Each build has its own cache. A new version waits until every tab is closed, so one page never mixes two builds.
-const cacheName = 'ironatomy-__BUILD_VERSION__'
-const scope = new URL(self.registration.scope)
-const eligible = request => request.method === 'GET' && !request.headers.has('range') && new URL(request.url).origin === scope.origin && new URL(request.url).pathname.startsWith(scope.pathname)
-// Ask the server whether the browser's own copy is current, so a new build never stores an old model.
-const fresh = request => fetch(request,{ cache:'no-cache' })
-async function save(cache, request, response) {
-  if (response.status === 200 && response.type === 'basic' && !response.headers.has('content-range')) await cache.put(request,response.clone())
-  return response
-}
-self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('ironatomy-') && key !== cacheName).map(key => caches.delete(key)))).then(() => self.clients.claim())))
+// The build replaces both placeholders. Each version is saved in full or not at all, and a new one waits
+// until every tab is closed, so a page never mixes two builds.
+const cacheName = 'ironatomy-__VERSION__'
+const files = ['__FILES__']
+
+self.addEventListener('install', event => event.waitUntil(caches.open(cacheName)
+  .then(cache => cache.addAll(files.map(file => new Request(file, { cache:'no-cache' }))))))
+
+self.addEventListener('activate', event => event.waitUntil(caches.keys()
+  .then(keys => Promise.all(keys.filter(key => key.startsWith('ironatomy-') && key !== cacheName).map(key => caches.delete(key))))
+  .then(() => self.clients.claim())))
+
 self.addEventListener('fetch', event => {
-  if (!eligible(event.request)) return
-  event.respondWith(caches.open(cacheName).then(async cache => (await cache.match(event.request)) || save(cache,event.request,await fresh(event.request))))
-})
-self.addEventListener('message', event => {
-  if (!Array.isArray(event.data)) return
-  event.waitUntil(caches.open(cacheName).then(cache => Promise.all(event.data.map(async url => {
-    const request = new Request(url)
-    if (eligible(request) && !await cache.match(request)) await save(cache,request,await fresh(request))
-  }))))
+  const { request } = event
+  if (request.method !== 'GET' || request.headers.has('range') || !request.url.startsWith(self.registration.scope)) return
+  // Storage can be full or blocked; the network answer must still get through.
+  const cache = caches.open(cacheName).catch(() => null)
+  event.respondWith((async () => {
+    const saved = await (await cache)?.match(request, { ignoreSearch:request.mode === 'navigate' }).catch(() => null)
+    if (saved) return saved
+    const response = await fetch(request)
+    if (response.status === 200) {
+      const copy = response.clone()
+      event.waitUntil(cache.then(store => store?.put(request, copy)).catch(() => {}))
+    }
+    return response
+  })())
 })

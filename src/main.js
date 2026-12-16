@@ -422,7 +422,7 @@ async function init() {
     viewer.attach(model)
     layers.disabled = play.disabled = scrub.disabled = $('#prev').disabled = $('#next').disabled = false
     choose(active, !reduced, 'replace')
-    cacheFiles().catch(console.warn)
+    saveOffline()
   } catch (error) {
     failed(error, 'Anatomy failed to load.')
   }
@@ -433,10 +433,11 @@ $('canvas').addEventListener('webglcontextlost', () => {
 })
 init()
 
-// Once everything is loaded, hand the list to the service worker so the next visit works offline.
-async function cacheFiles() {
+// Saves the app for offline use once it has loaded. The first pictures were fetched before that, so ask for them again.
+function saveOffline() {
   if (!import.meta.env.PROD || !navigator.serviceWorker) return
-  await navigator.serviceWorker.register('./sw.js')
-  const { active } = await navigator.serviceWorker.ready
-  active.postMessage([location.href, ...performance.getEntriesByType('resource').map(entry => entry.name)])
+  navigator.serviceWorker.oncontrollerchange = () => {
+    for (const { src, naturalWidth } of results.querySelectorAll('img')) if (naturalWidth) fetch(src).catch(() => {})
+  }
+  navigator.serviceWorker.register('./sw.js').catch(console.warn)
 }

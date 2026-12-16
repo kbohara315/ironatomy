@@ -5,7 +5,7 @@ import { loadModel } from '../src/model.js'
 import { fit } from '../src/fit.js'
 import { clips } from '../src/clips/index.js'
 
-export async function exerciseFits() {
+async function exerciseFits() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const assets = await Promise.all(['anatomy','shorts'].map(async name => {
     const bytes = await readFile(new URL('../public/models/'+name+'.glb',import.meta.url))
@@ -24,4 +24,4 @@ export async function exerciseFits() {
   return fits
 }
 
-if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) console.log(JSON.stringify(await exerciseFits(),(key,value) => typeof value === 'number' ? Math.round(value*1e5)/1e5 : value)) // a hundredth of a millimetre
+console.log(JSON.stringify(await exerciseFits(),(key,value) => typeof value === 'number' ? Math.round(value*1e5)/1e5 : value)) // a hundredth of a millimetre
