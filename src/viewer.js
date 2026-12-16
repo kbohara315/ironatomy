@@ -26,8 +26,6 @@ const rear = ['scapula','hip_bone','triceps','gluteus_maximus','hamstrings','cal
   'deltoid_posterior','erector_spinae','gluteus_medius','adductor_magnus','soleus']
 const angle = {front:0,side:Math.PI/2,back:Math.PI,portrait:-.305,shoulder:-.94}
 
-export { fit } from './fit.js'
-
 export function createViewer(select, viewChanged) {
   const canvas = document.querySelector('canvas')
   const landscape = matchMedia('(orientation: landscape) and (max-height: 520px)')
@@ -119,7 +117,6 @@ export function createViewer(select, viewChanged) {
       camera.zoom = 1
     }
     const detail = framing === 'detail'
-    canvas.parentElement.classList.toggle('detail',detail)
     const top = landscape.matches ? 51 : width < 810 ? (width < 600 ? 66 : 80) : Math.min(76, Math.max(36, height*.064))
     const available = Math.max(120,(height-bottomInset)-top+(detail ? (landscape.matches ? 0 : 14) : -15))
     scale = frame ? Math.min(available/frame.height,width/frame.width)*.98 : detail ? Math.min(available/.86,width/.93) :
@@ -203,11 +200,11 @@ export function createViewer(select, viewChanged) {
     down = e.button===0 && e.isPrimary ? [e.clientX,e.clientY] : null
     clearHover()
   })
-  canvas.addEventListener('pointerup',e=>{
+  // Selecting on click, not on release, keeps the tap from also reaching the card that then appears.
+  canvas.addEventListener('click',e=>{
     if (down && Math.hypot(e.clientX-down[0],e.clientY-down[1]) < 5) select(pick(e))
     down = null
   })
-  canvas.addEventListener('pointercancel',()=>{down=null})
   canvas.addEventListener('pointerleave',clearHover)
   let queued = false, latest
   canvas.addEventListener('pointermove',e=>{
@@ -217,7 +214,7 @@ export function createViewer(select, viewChanged) {
     queued = true
     requestAnimationFrame(()=>{
       queued = false
-      if (down || !canvas.matches(':hover')) return
+      if (!canvas.matches(':hover')) return
       const e = latest
       const id = pick(e)
       if (!id) return clearHover()

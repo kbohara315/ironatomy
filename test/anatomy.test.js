@@ -5,11 +5,12 @@ import { Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { muscles, regions, names } from '../src/catalog.js'
-import { exercises, demos, groups, matchesExercise } from '../src/exercises.js'
+import { exercises, groups, searchScore } from '../src/exercises.js'
 import { createHead } from '../src/model.js'
 import { solve } from '../src/solver.js'
 import { clips } from '../src/clips/index.js'
 
+const demos = ['push_up','squat','curl']
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 for (const model of ['anatomy']) {
   test(model + ' includes every exercise target and supports the full motion set', async () => {
@@ -99,14 +100,9 @@ test('every exercise sits in exactly one movement group of its body area', () =>
   assert.deepEqual(listed.sort(),Object.keys(exercises).sort())
 })
 
-test('search combines name, impact zone and any required equipment', () => {
-  const press = exercises.bench_press
-  assert.ok(matchesExercise(press,'bench press','Chest','Rack'))
-  assert.ok(matchesExercise(press,'BARBELL chest','triceps','Bench'))
-  assert.ok(!matchesExercise(press,'','quads','Bench'))
-  assert.ok(!matchesExercise(press,'','Chest','Dumbbells'))
-  assert.ok(matchesExercise(exercises.pull_up,'pullups lats','',''))
-  assert.ok(matchesExercise(exercises.dumbbell_rdl,'rdl','hamstrings','Dumbbells'))
-  assert.ok(!matchesExercise(exercises.squat,'press','',''))
+test('search covers name, muscles, equipment and common short names', () => {
+  assert.ok(searchScore(exercises.bench_press,'BARBELL chest triceps rack'))
+  assert.ok(searchScore(exercises.pull_up,'pullups lats'))
+  assert.ok(searchScore(exercises.dumbbell_rdl,'rdl'))
+  assert.ok(!searchScore(exercises.squat,'press'))
 })
-

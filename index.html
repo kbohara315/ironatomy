@@ -82,7 +82,7 @@
             <ui-toggle-group id="areas" aria-label="Body area" deselectable="false"></ui-toggle-group>
           </div>
           <div id="filters" hidden>
-            <ui-combobox id="search">
+            <ui-combobox id="search" auto-highlight>
               <ui-combobox-input><input type="search" placeholder="Search exercises" aria-label="Search exercises"></ui-combobox-input>
               <ui-combobox-content hidden>
                 <ui-combobox-empty>No exercises match.</ui-combobox-empty>
@@ -97,6 +97,7 @@
               <ui-select-content><ui-select-list></ui-select-list></ui-select-content>
             </ui-select>
           </div>
+          <p id="count" role="status"></p>
           <div id="results"></div>
         </ui-tabs-panel>
         <ui-tabs-panel value="details">

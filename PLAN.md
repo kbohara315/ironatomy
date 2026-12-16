@@ -96,3 +96,11 @@ S2 is done. App code is 1,921 lines: S2 added features (muscle filter, typo-tole
 | Repeat visit | not cached beyond host defaults | 0 KB |
 
 S1, S2, S3 and G1 to G4 are merged. The earlier `firstFrameMs` also switched body area in the same instant, which no person does.
+
+## After R2 (2026-12-17)
+
+All 12 findings of the final Opus review are fixed and checked in Chrome with real taps and typing. Three more `GPU=1` runs: body area 21 to 23 ms, first pick 94 to 112 ms, later picks 38 to 59 ms, download 1,875 KB, 61 frames per second.
+
+App code is 1,891 lines, or 1,948 with `library.js` and `fit.js`. The 1,035 target was missed: both reviewers agree it would mean dropping features.
+
+Open: try it on a real phone, then the owner decides about `main`.

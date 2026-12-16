@@ -1,4 +1,4 @@
-import { exercises, groups, matchesExercise } from './exercises.js'
+import { exercises, groups } from './exercises.js'
 
 const KEY = 'ironatomy', MAX_RECENT = 8
 export const equipment = [...new Set(Object.values(exercises).flatMap(e => e.equipment))].sort()
@@ -28,7 +28,10 @@ export function idFromHash(hash) {
 
 // The list as [heading, ids] sections: a muscle (primary first), the recents, or a body area.
 export function sections({ area, muscle, recent }, gear) {
-  const keep = id => matchesExercise(exercises[id], '', muscle ?? '', gear)
+  const keep = id => {
+    const { equipment, primary, secondary } = exercises[id]
+    return (!gear || equipment.includes(gear)) && (!muscle || primary.includes(muscle) || secondary.includes(muscle))
+  }
   if (muscle) {
     const all = Object.keys(exercises).filter(keep), primary = all.filter(id => exercises[id].primary.includes(muscle))
     return [['Primary', primary], ['Supporting', all.filter(id => !primary.includes(id))]].filter(([, ids]) => ids.length)

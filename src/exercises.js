@@ -737,8 +737,6 @@ for (const families of Object.values(groups)) for (const [group, ids] of Object.
   for (const id of ids) exercises[id].group = group
 }
 
-export const demos = ['push_up','squat','curl']
-
 const aliases = { lats:'latissimus', abs:'abdominis', rdl:'romanian', delts:'deltoid', calf:'calves' }
 const split = text => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
 // True when one missing, extra, wrong or swapped letter turns a into b.
@@ -776,9 +774,4 @@ export function searchScore(exercise, query) {
     total += best
   }
   return words.length ? total : 1
-}
-export function matchesExercise(exercise, query, zone, gear) {
-  if (gear && !exercise.equipment.includes(gear)) return false
-  if (zone && exercise.area !== zone && ![...exercise.primary, ...exercise.secondary].includes(zone)) return false
-  return searchScore(exercise, query) > 0
 }

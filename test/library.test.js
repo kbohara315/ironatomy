@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { exercises, matchesExercise, searchScore } from '../src/exercises.js'
+import { exercises, searchScore } from '../src/exercises.js'
 import { idFromHash, load, remember, save, sections } from '../src/library.js'
 
 const store = value => Object.defineProperty(globalThis, 'localStorage', { configurable: true, value })
@@ -12,7 +12,7 @@ test('search ignores word order and forgives small typos', () => {
   for (const typo of ['bnech press', 'benhc', 'bech', 'dumbell curl', 'squats', 'romanain']) assert.ok(find(typo).length, typo)
   assert.equal(find('dumbell curl')[0], 'dumbbell_curl')
   assert.deepEqual(find('xqzv'), [])
-  assert.ok(!matchesExercise(exercises.squat, 'bench', '', ''))
+  assert.ok(!searchScore(exercises.squat, 'bench'))
 })
 
 test('a muscle lists its exercises, primary first, and equipment narrows them', () => {
