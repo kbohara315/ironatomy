@@ -33,6 +33,7 @@
           <ui-menu-item value="out">Zoom out</ui-menu-item>
           <ui-menu-item value="reset">Reset view and pose</ui-menu-item>
           <ui-menu-separator></ui-menu-separator>
+          <ui-menu-item value="copy">Copy link</ui-menu-item>
           <ui-menu-item value="help">Help and credits</ui-menu-item>
         </ui-menu-content>
       </ui-menu>
@@ -77,11 +78,27 @@
           <ui-tabs-tab value="details"><button>Details</button></ui-tabs-tab>
         </ui-tabs-list>
         <ui-tabs-panel value="list">
-          <ui-toggle-group id="areas" aria-label="Body area" deselectable="false" data-drawer-no-drag></ui-toggle-group>
-          <div id="filters">
-            <label><i data-icon="search"></i><input id="query" type="search" placeholder="Search" aria-label="Search exercises"></label>
-            <select id="gear" aria-label="Equipment"><option value="">All equipment</option></select>
-            <span id="count" role="status"></span>
+          <div id="chips" data-drawer-no-drag>
+            <button id="find" aria-label="Search exercises"><i data-icon="search"></i></button>
+            <button class="chip" id="muscle" hidden><span></span><i data-icon="close"></i></button>
+            <button class="chip" id="equip" hidden><span></span><i data-icon="close"></i></button>
+            <ui-toggle-group id="areas" aria-label="Body area" deselectable="false"></ui-toggle-group>
+          </div>
+          <div id="filters" hidden>
+            <ui-combobox id="search">
+              <ui-combobox-input><input type="search" placeholder="Search exercises" aria-label="Search exercises"></ui-combobox-input>
+              <ui-combobox-content hidden>
+                <ui-combobox-empty>No exercises match.</ui-combobox-empty>
+                <ui-combobox-list></ui-combobox-list>
+              </ui-combobox-content>
+              <template>
+                <ui-combobox-item><ui-combobox-item-text></ui-combobox-item-text></ui-combobox-item>
+              </template>
+            </ui-combobox>
+            <ui-select id="gear" placeholder="All equipment">
+              <ui-select-trigger><button aria-label="Equipment"><ui-select-value></ui-select-value><i data-icon="down"></i></button></ui-select-trigger>
+              <ui-select-content><ui-select-list></ui-select-list></ui-select-content>
+            </ui-select>
           </div>
           <div id="results"></div>
         </ui-tabs-panel>

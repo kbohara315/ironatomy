@@ -93,19 +93,25 @@ ui-tabs-tab button[data-selected] { color: var(--accent); border-bottom-color: v
 ui-tabs-panel { display: flex; flex-direction: column; flex: 1; min-height: 0 }
 ui-tabs-panel[value=details] { overflow-y: auto; padding: 0 16px calc(var(--h) - var(--seen) + 16px + env(safe-area-inset-bottom)); overscroll-behavior: contain }
 
-#areas { display: flex; flex: none; gap: 8px; padding: 4px 12px 8px; overflow-x: auto; scrollbar-width: none }
-#areas button { flex: none; padding: 0 16px; border: 1px solid #dfe1e4; border-radius: 99px; font-size: 14px; font-weight: 600; white-space: nowrap }
+#chips { display: flex; flex: none; align-items: center; gap: 8px; padding: 4px 12px 8px; overflow-x: auto; scrollbar-width: none }
+#areas { display: flex; flex: none; gap: 8px }
+#find { flex: none; width: 44px; height: 44px; border: 1px solid #dfe1e4; border-radius: 99px }
+#chips button:not(#find) { flex: none; padding: 0 16px; border: 1px solid #dfe1e4; border-radius: 99px; font-size: 14px; font-weight: 600; white-space: nowrap }
+#chips .chip { gap: 6px; padding-right: 10px; background: #fff2ee; border-color: #f6c2b4 }
+#chips .chip svg { width: 16px; height: 16px }
 #areas button[aria-pressed=true] { background: #1c1e22; border-color: #1c1e22; color: #fff }
-#filters { display: none; flex: none; grid-template-columns: minmax(0,1fr) minmax(0,44%); gap: 8px; padding: 0 12px 8px; align-items: center }
-[data-expanded] #filters { display: grid }
-#filters label { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted) }
-#filters input { flex: 1; min-width: 0; min-height: 44px; border: 0; font-size: 16px; background: none; color: #1c1e22 }
-#filters input:focus-visible { outline: 0 }
-#filters label:focus-within { border-color: var(--accent) }
-#filters select { min-height: 44px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; font-size: 16px; background: #fff }
-#count { grid-column: 1/-1; color: var(--muted); font-size: 13px }
-#count:empty { display: none }
+#filters { display: grid; flex: none; grid-template-columns: minmax(0,1fr) minmax(0,46%); gap: 8px; padding: 0 12px 8px; align-items: center }
+#search input, #gear button { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; font-size: 16px; background: #fff }
+#gear button { justify-content: space-between; font-size: 15px }
+ui-select-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#search input:focus-visible { border-color: var(--accent); outline: 0 }
+ui-combobox-content, ui-select-content { display: block; width: max(var(--anchor-width), min(300px, 90vw)); max-height: min(320px, var(--available-height, 320px)); overflow-y: auto; padding: 6px; background: #fff; border: 1px solid #e2e3e6; border-radius: 14px; box-shadow: 0 10px 34px #20263226; outline: 0 }
+ui-combobox-empty:not([data-empty]) { display: none }
+ui-combobox-empty { display: block; padding: 12px; color: var(--muted); font-size: 15px }
+ui-combobox-item, ui-select-item { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 9px; font-size: 15px; cursor: pointer }
+ui-select-item[data-selected] { font-weight: 700; color: var(--accent) }
 #results { scroll-padding: 40px 0 calc(var(--h) - var(--seen) + 12px + env(safe-area-inset-bottom)); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 8px; padding: 0 12px calc(var(--h) - var(--seen) + 12px + env(safe-area-inset-bottom)) }
+#results .more { justify-self: center; padding: 0 20px; border: 1px solid var(--line); border-radius: 99px; font-weight: 600 }
 #results h3 { margin-top: 8px; font-size: 13px; color: var(--muted); font-weight: 650; letter-spacing: .02em; text-transform: uppercase }
 .exercise-card { content-visibility: auto; contain-intrinsic-size: auto 76px; display: grid; grid-template-columns: 60px 1fr; justify-content: stretch; text-align: left; gap: 12px; min-height: 76px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; line-height: 1.35 }
 .exercise-card img { width: 60px; height: 60px; background: #f7f3ed; border-radius: 9px; object-fit: cover }
