@@ -92,3 +92,16 @@ test('rigid bars and machine arms keep their length', () => {
     for (const all of Object.values(lengths)) assert.ok(Math.max(...all)-Math.min(...all) < .04,id+' stretches its equipment')
   }
 })
+
+test('equipment shares geometry until its last user is disposed', () => {
+  const spec = [{ kind:'box', size:[.123,.234,.345] }]
+  const a = createGear(spec), b = createGear(spec)
+  const geometry = a.group.children[0].children[0].geometry
+  assert.equal(geometry,b.group.children[0].children[0].geometry)
+  let disposed = 0
+  geometry.addEventListener('dispose',() => disposed++)
+  a.dispose()
+  assert.equal(disposed,0)
+  b.dispose()
+  assert.equal(disposed,1)
+})

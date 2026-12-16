@@ -26,8 +26,8 @@ export function createHead(palette) {
   return new T.Mesh(geometry, new T.MeshStandardMaterial({ map: palette, roughness: .8 }))
 }
 
-export async function loadModel() {
-  const [main, shorts] = await Promise.all([load('anatomy'), load('shorts')])
+export async function loadModel(assets) {
+  const [main, shorts] = assets ?? await Promise.all([load('anatomy'), load('shorts')])
   const group = new T.Group()
   group.add(main)
   const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: .94 })
@@ -198,20 +198,34 @@ export async function loadModel() {
     return visibilityChanged
   }
 
-  let gear, geared, legsStill
+  let gear, geared, legsStill, fitData
+  const cache = new Map()
   // Build the equipment once per clip. The fitted shorts only suit straight, still legs.
   function equip(clip) {
     if (geared === clip) return
-    gear?.dispose()
+    gear?.group.removeFromParent()
     gear = null
     geared = clip
     if (!clip?.keys) return
-    gear = createGear(clip.props)
+    let entry = cache.get(clip)
+    if (entry) cache.delete(clip)
+    else {
+      gear = createGear(clip.props)
+      const still = fitData?.get(clip) ?? clip.keys.every(([time]) => {
+        solve(bones,clip,time)
+        return ['l','r'].every(s => down.clone().applyQuaternion(bones['thigh_'+s].quaternion).angleTo(down) < .3)
+      })
+      entry = { gear, still }
+    }
+    cache.set(clip,entry)
+    if (cache.size > 12) {
+      const oldest = cache.keys().next().value
+      cache.get(oldest).gear.dispose()
+      cache.delete(oldest)
+    }
+    gear = entry.gear
+    legsStill = entry.still
     group.add(gear.group)
-    legsStill = clip.keys.every(([time]) => {
-      solve(bones,clip,time)
-      return ['l','r'].every(s => down.clone().applyQuaternion(bones['thigh_'+s].quaternion).angleTo(down) < .3)
-    })
   }
   function pose(clip, progress) {
     equip(clip)
@@ -240,5 +254,5 @@ export async function loadModel() {
     }
     return points
   }
-  return { group, palette, paint, pose, extent, need }
+  return { group, palette, paint, pose, extent, need, setFits(data) { fitData = data }, get legsStill() { return legsStill } }
 }

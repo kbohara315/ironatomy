@@ -249,7 +249,6 @@ export function solve(rig, clip, progress, issues) {
   }
   bendAll(['spine_01','spine_02','spine_03','spine_04','spine_05'],at('spine'))
   bendAll(['neck_01','neck_02','head'],at('neck'))
-  rig.root.updateWorldMatrix(true,true)
   const set = (name,s,q) => {
     const bone = rig[name+'_'+s]
     bone.quaternion.copy(q.w < 0 ? q.set(-q.x,-q.y,-q.z,-q.w) : q)
@@ -266,7 +265,6 @@ export function solve(rig, clip, progress, issues) {
     eased('thigh',s,2)
     eased('shin',s,1)
   }
-  rig.root.updateWorldMatrix(true,true)
   for (const s of ['l','r']) {
     const limb = 'arm'+s.toUpperCase()
     const goal = blend(rig,rig.spine_05,'chest',s==='r',{grip:1,...a[limb]},{grip:1,...b[limb]},u,issues)
@@ -283,7 +281,6 @@ export function solve(rig, clip, progress, issues) {
       rig[`thumb_${joint}_${s}`].quaternion.copy(reflect(spin(axis,angle*goal.grip),s === 'r'))
     }
   }
-  rig.root.updateWorldMatrix(true,true)
   return id => {
     const from = { ...a.props[id] }, to = { ...b.props[id] }, now = {}
     for (const key in { ...from, ...to }) now[key] = mix(from[key] ?? to[key],to[key] ?? from[key],u)

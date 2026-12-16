@@ -2,6 +2,9 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { studio } from './studio'
 import { regions, names } from './catalog'
+import fits from 'virtual:exercise-fits'
+import { clips } from './clips/index.js'
+import { createGear } from './props.js'
 
 // Surface landmarks for the standing pose, in metres. The last value is the label offset.
 const landmarks = {
@@ -23,19 +26,7 @@ const rear = ['scapula','hip_bone','triceps','gluteus_maximus','hamstrings','cal
   'deltoid_posterior','erector_spinae','gluteus_medius','adductor_magnus','soleus']
 const angle = {front:0,side:Math.PI/2,back:Math.PI,portrait:-.305,shoulder:-.94}
 
-// Aim the camera at a set of points from the given azimuth and measure how much room they need.
-export function fit(points, azimuth, elevation = .17) {
-  const toward = new T.Vector3(Math.sin(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.cos(azimuth)*Math.cos(elevation))
-  const right = new T.Vector3(Math.cos(azimuth),0,-Math.sin(azimuth))
-  const up = toward.clone().cross(right)
-  const middle = axis => {
-    const all = points.map(p => p.dot(axis)), low = Math.min(...all), high = Math.max(...all)
-    return [(low+high)/2,high-low]
-  }
-  const [x,width] = middle(right), [y,height] = middle(up), [z] = middle(toward)
-  const target = right.multiplyScalar(x).addScaledVector(up,y).addScaledVector(toward,z)
-  return { target, position:target.clone().addScaledVector(toward,5), width, height }
-}
+export { fit } from './fit.js'
 
 export function createViewer(select, viewChanged) {
   const canvas = document.querySelector('canvas')
@@ -153,16 +144,12 @@ export function createViewer(select, viewChanged) {
     reframe()
   }
   new ResizeObserver(resize).observe(canvas.parentElement)
-  const fits = new WeakMap()
   function view(name,exercise,clip) {
     camera.zoom = 1
     frame = null
     if (clip?.keys) {
-      const azimuth = name === 'demo' ? T.MathUtils.degToRad(clip.view) : angle[name]
-      let views = fits.get(clip)
-      if (!views) fits.set(clip,views = new Map())
-      if (!views.has(azimuth)) views.set(azimuth,fit(model.extent(clip),azimuth))
-      frame = views.get(azimuth)
+      const data = fits[exercise][name]
+      frame = { ...data, target:new T.Vector3(...data.target), position:new T.Vector3(...data.position) }
       center = frame.target.y
       controls.target.copy(frame.target)
       camera.position.copy(frame.position)
@@ -257,8 +244,13 @@ export function createViewer(select, viewChanged) {
   return {
     attach(asset) {
       model = asset
+      asset.setFits(new Map(Object.entries(clips).map(([id,clip]) => [clip,fits[id].legsStill])))
       scene.add(asset.group)
       picking.map = asset.palette
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const warm = createGear(['steel','iron','frame','wood','rope','band','cable'].map(material => ({ kind:'box', size:[.1,.1,.1], material })))
+        renderer.compileAsync(warm.group,camera,scene).catch(console.error).finally(() => warm.dispose())
+      }))
     },
     paint(layer,targets,id) {
       const changed = mode !== layer || exercise !== targets
