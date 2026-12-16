@@ -2,9 +2,12 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { poseRig } from './motion.js'
+import { solve } from './solver.js'
+import { createGear } from './props.js'
 import { regions, surfaceRegion } from './catalog.js'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+const down = new T.Vector3(0,-1,0)
 const load = name => loader.loadAsync('/models/' + name + '.glb').then(gltf => gltf.scene)
 
 export function createHead(palette) {
@@ -182,10 +185,50 @@ export async function loadModel() {
     palette.needsUpdate = true
   }
 
+  let gear, geared, legsStill
+  const rig = () => main.visible ? bones : simpleBones
+  // Build the equipment once per clip. The fitted shorts only suit straight, still legs.
+  function equip(clip) {
+    if (geared === clip) return
+    gear?.dispose()
+    gear = null
+    geared = clip
+    if (!clip?.keys) return
+    gear = createGear(clip.props)
+    group.add(gear.group)
+    legsStill = clip.keys.every(([time]) => {
+      solve(rig(),clip,time)
+      return ['l','r'].every(s => down.clone().applyQuaternion(rig()['thigh_'+s].quaternion).angleTo(down) < .3)
+    })
+  }
   function pose(clip, progress) {
+    equip(clip)
+    if (gear) {
+      standing.visible = legsStill
+      plank.visible = false
+      gear.update(rig(),solve(rig(),clip,progress))
+      return
+    }
     standing.visible = !clip || clip === 'curl'
     plank.visible = !standing.visible
-    poseRig(main.visible ? bones : simpleBones, clip, progress, muscular)
+    poseRig(rig(), clip, progress, muscular)
   }
-  return { group, palette, paint, pose, loadSimple }
+  // Points covering the body and equipment through a whole repetition.
+  function extent(clip) {
+    const points = [], box = new T.Box3()
+    for (let t=0; t<=1; t+=1/12) {
+      pose(clip,t)
+      for (const bone of Object.values(rig())) {
+        const at = bone.getWorldPosition(new T.Vector3())
+        const r = bone.name === 'head' ? .17 : .06
+        for (const x of [-r,r]) for (const y of [-r,r]) points.push(at.clone().add(new T.Vector3(x,y,0)),at.clone().add(new T.Vector3(0,y,x)))
+      }
+      for (const item of gear.group.children.slice(0,-1)) {
+        box.setFromObject(item)
+        for (let i=0; i<8; i++) points.push(new T.Vector3(box[i&1?'max':'min'].x,box[i&2?'max':'min'].y,box[i&4?'max':'min'].z))
+      }
+    }
+    return points
+  }
+  return { group, palette, paint, pose, extent, loadSimple }
 }

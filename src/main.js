@@ -5,6 +5,7 @@ import {
 } from 'lucide'
 import { muscles, names } from './catalog'
 import { demos, exercises, matchesExercise } from './exercises'
+import { clips } from './clips'
 import { loadModel } from './model'
 import { createViewer } from './viewer'
 
@@ -29,7 +30,6 @@ const notice = $('#notice')
 let viewer, selected, active = 'push_up', mode = 'muscular'
 let exploring = false, labels = true, loop = true, rate = 1
 let playing = false, demo = false, progress = 0, previous, frame
-const clips = {curl:'curl'}
 function message(text,retry) {
   notice.hidden = !text
   notice.querySelector('span').textContent = text
@@ -84,14 +84,16 @@ function select(id,fromList=false) {
   repaint()
 }
 $('#selection button').onclick = ()=>select(null)
+const seconds = () => clips[active]?.duration ?? 3
 function showTargets() {
   const exercise = exercises[active]
   $('#exercise-name').textContent = exercise.name
-  const animated = demos.includes(active)
-  $('#demo-gear').textContent = animated ? exercise.equipment.join(' + ') : ''
-  $('#options').hidden = !animated
-  $('#chosen').hidden = animated
-  if (!animated) $('#chosen').replaceChildren(exerciseCard(active))
+  const featured = demos.includes(active)
+  $('#duration').textContent = '0:0' + Math.round(seconds())
+  $('#demo-gear').textContent = featured ? exercise.equipment.join(' + ') : ''
+  $('#options').hidden = !featured
+  $('#chosen').hidden = featured
+  if (!featured) $('#chosen').replaceChildren(exerciseCard(active))
   for (const option of $('#options').children) pressed(option,option.dataset.id === active)
   const list = $('#targets')
   list.replaceChildren()
@@ -109,7 +111,6 @@ const results = $('#results')
 const query = $('#query')
 const zone = $('#zone')
 const gear = $('#gear')
-const animatedOnly = $('#animated')
 const all = Object.values(exercises)
 const sortedIds = [...demos, ...Object.keys(exercises).filter(id=>!demos.includes(id))
   .sort((a,b)=>exercises[a].name.localeCompare(exercises[b].name))]
@@ -172,7 +173,6 @@ function exerciseCard(id, filterMuscle) {
   }
   if (demo) {
     card.querySelector('img').style.objectFit = 'contain'
-    card.querySelector('strong').append(createElement(Play))
   }
   if (id === active) card.setAttribute('aria-current','true')
   card.append(createElement(ChevronRight))
@@ -180,10 +180,10 @@ function exerciseCard(id, filterMuscle) {
   return card
 }
 function filterLibrary() {
-  const ids = (animatedOnly.checked ? demos : sortedIds)
+  const ids = sortedIds
     .filter(id=>matchesExercise(exercises[id],query.value,zone.value,gear.value))
   $('#count').textContent = ids.length + (ids.length === 1 ? ' exercise' : ' exercises')
-  $('#clear').hidden = !(query.value || zone.value || gear.value || animatedOnly.checked)
+  $('#clear').hidden = !(query.value || zone.value || gear.value)
   const muscle = muscles[zone.value] ? zone.value : null
   results.replaceChildren(...ids.map(id=>exerciseCard(id,muscle)))
   if (!ids.length) results.textContent = 'No exercises match. Try another muscle or clear the filters.'
@@ -198,7 +198,6 @@ $('#browse').onclick = openLibrary
 catalog.oninput = filterLibrary
 $('#clear').onclick = ()=>{
   query.value = zone.value = gear.value = ''
-  animatedOnly.checked = false
   filterLibrary()
 }
 for (const id of demos) {
@@ -236,9 +235,9 @@ $('#exercises').onclick = ()=>workspace(false)
 function seek(t) {
   progress = t
   scrub.value = Math.round(t*1000)
-  scrub.setAttribute('aria-valuetext', (t*3).toFixed(1)+' of 3 seconds')
+  scrub.setAttribute('aria-valuetext', (t*seconds()).toFixed(1)+' of '+seconds()+' seconds')
   scrub.style.setProperty('--pos',t*100+'%')
-  $('#current').textContent = '0:0' + Math.floor(t*3)
+  $('#current').textContent = '0:0' + Math.floor(t*seconds())
   viewer?.pose(demo ? clips[active] : null,t)
 }
 function pause() {
@@ -249,7 +248,7 @@ function pause() {
   play.setAttribute('aria-label','Play animation')
 }
 function tick(now) {
-  const next = progress + (now - (previous ?? now))*rate/3000
+  const next = progress + (now - (previous ?? now))*rate/(seconds()*1000)
   previous = now
   if (next>=1 && !loop) {
     seek(1)
@@ -263,7 +262,7 @@ function begin() {
   if (demo) return
   demo = true
   select(null)
-  viewer.view('demo',active)
+  viewer.view('demo',active,clips[active])
 }
 play.onclick = ()=>{
   if (playing) return pause()
@@ -292,9 +291,8 @@ function exerciseView(muscle) {
   return exercises[active].upperBody && mode === 'muscular' ? 'portrait' : 'front'
 }
 function reset(view) {
-  const solo = exploring || !demos.includes(active)
-  $('#player').hidden = solo
-  $('#camera-row').classList.toggle('solo',solo)
+  $('#player').hidden = exploring
+  $('#camera-row').classList.toggle('solo',exploring)
   view ??= exploring ? 'front' : exerciseView(exercises[active].primary[0])
   pause()
   demo = false
@@ -316,7 +314,7 @@ $('#labels').onclick = e=>{
   labels = toggle(e.currentTarget)
   repaint()
 }
-for (const button of $('#views').children) button.onclick = ()=>viewer?.view(button.dataset.view,demo && active)
+for (const button of $('#views').children) button.onclick = ()=>demo ? viewer.view(button.dataset.view,active,clips[active]) : viewer?.view(button.dataset.view)
 function setMode(layer) {
   mode = layer
   for (const b of $('#layers').children) pressed(b,b.dataset.mode===mode)

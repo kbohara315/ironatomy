@@ -23,6 +23,20 @@ const rear = ['scapula','hip_bone','triceps','gluteus_maximus','hamstrings','cal
   'deltoid_posterior','erector_spinae','gluteus_medius','adductor_magnus','soleus']
 const angle = {front:0,side:Math.PI/2,back:Math.PI,portrait:-.305,shoulder:-.94}
 
+// Aim the camera at a set of points from the given azimuth and measure how much room they need.
+export function fit(points, azimuth, elevation = .17) {
+  const toward = new T.Vector3(Math.sin(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.cos(azimuth)*Math.cos(elevation))
+  const right = new T.Vector3(Math.cos(azimuth),0,-Math.sin(azimuth))
+  const up = toward.clone().cross(right)
+  const middle = axis => {
+    const all = points.map(p => p.dot(axis)), low = Math.min(...all), high = Math.max(...all)
+    return [(low+high)/2,high-low]
+  }
+  const [x,width] = middle(right), [y,height] = middle(up), [z] = middle(toward)
+  const target = right.multiplyScalar(x).addScaledVector(up,y).addScaledVector(toward,z)
+  return { target, position:target.clone().addScaledVector(toward,5), width, height }
+}
+
 export function createViewer(select, viewChanged, framingChanged) {
   const canvas = document.querySelector('canvas')
   const landscape = matchMedia('(orientation: landscape) and (max-height: 520px)')
@@ -49,7 +63,7 @@ export function createViewer(select, viewChanged, framingChanged) {
   }
   let dirty = true
   const point = new T.Vector3()
-  let model, mode, floorPose, width, height, scale, pending, down, hover
+  let model, mode, floorPose, frame, width, height, scale, pending, down, hover
   let framing, fullBody = false, classic = false, animating = false, center = .873
   function project(x,y,z) {
     point.set(x,y,z).project(camera)
@@ -93,7 +107,7 @@ export function createViewer(select, viewChanged, framingChanged) {
     const [x,y] = project(0,0,.1)
     const size = scale*camera.zoom*.83
     ground.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size*.142}px`
-    ground.hidden = Math.abs(controls.getPolarAngle()-Math.PI/2) > .55 || floorPose
+    ground.hidden = Math.abs(controls.getPolarAngle()-Math.PI/2) > .55 || floorPose || !!frame
     positionLabels()
   }
   function invalidate(changed = true) {
@@ -111,7 +125,7 @@ export function createViewer(select, viewChanged, framingChanged) {
   function resize() {
     width = canvas.parentElement.clientWidth
     height = canvas.parentElement.clientHeight
-    const next = phone.matches && classic && exercise?.upperBody && !floorPose ? (fullBody ? 'full' : 'detail') : 'default'
+    const next = phone.matches && classic && exercise?.upperBody && !floorPose && !frame ? (fullBody ? 'full' : 'detail') : 'default'
     if (framing !== next) {
       framing = next
       framingChanged(framing)
@@ -121,9 +135,9 @@ export function createViewer(select, viewChanged, framingChanged) {
     canvas.parentElement.classList.toggle('detail',detail)
     const top = landscape.matches ? 51 : width < 810 ? (width < 600 ? 66 : 80) : Math.min(76, Math.max(36, height*.064))
     const available = Math.max(120,cameraRow.offsetTop-top+(detail ? (landscape.matches ? 0 : 14) : -15))
-    scale = detail ? Math.min(available/.86,width/.93) :
+    scale = frame ? Math.min(available/frame.height,width/frame.width)*.98 : detail ? Math.min(available/.86,width/.93) :
       Math.min(available / (floorPose ? 1.17 : 1.73), width / (floorPose ? (width < 600 ? 2.03 : 2.1) : .99))
-    const y = floorPose ? .4 : detail ? 1.748-available/(2*scale) : .873
+    const y = frame ? center : floorPose ? .4 : detail ? 1.748-available/(2*scale) : .873
     camera.position.y += y-center
     controls.target.y += y-center
     center = y
@@ -140,12 +154,22 @@ export function createViewer(select, viewChanged, framingChanged) {
     invalidate()
   }
   new ResizeObserver(resize).observe(canvas.parentElement)
-  function view(name,exercise) {
+  function view(name,exercise,clip) {
+    camera.zoom = 1
+    frame = null
+    if (clip?.keys) {
+      floorPose = false
+      frame = fit(model.extent(clip),name === 'demo' ? T.MathUtils.degToRad(clip.view) : angle[name])
+      center = frame.target.y
+      controls.target.copy(frame.target)
+      camera.position.copy(frame.position)
+      controls.update()
+      return resize()
+    }
     floorPose = exercise === 'push_up'
     const a = name === 'demo' ? (floorPose ? 1.15 : exercise === 'curl' ? .82 : 1.02) : angle[name]
     controls.target.set(0, center, floorPose ? .8 : .089)
     camera.position.set(Math.sin(a)*4, floorPose ? .97 : name === 'portrait' ? .065 : .18, Math.cos(a)*4).add(controls.target)
-    camera.zoom = 1
     controls.update()
     resize()
   }
