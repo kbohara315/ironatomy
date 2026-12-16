@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { poseRig } from './motion.js'
 import { solve } from './solver.js'
 import { createGear } from './props.js'
-import { regions, surfaceRegion } from './catalog.js'
+import { regions } from './catalog.js'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const down = new T.Vector3(0,-1,0)
@@ -61,6 +61,7 @@ export async function loadModel() {
   const bones = bind(main)
   bones.pelvis.add(shorts)
   let muscular
+  bones.head.add(head)
   // The sculpt's second UV set follows each muscle from origin to insertion.
   layers.sculpt.material.roughness = .58
   layers.sculpt.material.onBeforeCompile = shader => {
@@ -133,24 +134,34 @@ export async function loadModel() {
     `)
   }
 
-  let simple, simpleBones
-  async function loadSimple() {
-    simple = await load('simple')
-    simpleBones = bind(simple)
-    simple.visible = false
-    group.add(simple)
+  const muscularBones = layers.bones.geometry
+  let skeletalBones, loading
+  function need(mode) {
+    if (mode !== 'skeletal' || skeletalBones) return Promise.resolve()
+    return loading ??= load('skeletal').then(scene => {
+      skeletalBones = scene.getObjectByProperty('isSkinnedMesh',true).geometry
+    }).catch(error => { loading = null; throw error })
   }
-
+  const fascia = layers.connective.geometry
+  const fasciaIndex = fascia.index
+  const fasciaUV = fascia.attributes.uv
+  const exposed = []
+  for (let i=0; i<fasciaIndex.count; i+=3) {
+    if ([0,1,2].every(j => regions[Math.floor(fasciaUV.getX(fasciaIndex.getX(i+j))*512)] === 'thoracolumbar_fascia')) continue
+    exposed.push(fasciaIndex.getX(i),fasciaIndex.getX(i+1),fasciaIndex.getX(i+2))
+  }
+  const exposedIndex = new T.BufferAttribute(new fasciaIndex.array.constructor(exposed),1)
+  let previousMode, previousExercise, previousSelected, previousHover, painted = false
   const isSculpt = cell => cell >= 420 && cell <= 433
-  const sculpted = new Set(Object.keys(regions).filter(isSculpt).map(cell => regions[cell]))
   function paint(mode, exercise, selected, hover) {
+    if (painted && previousMode === mode && previousExercise === exercise && previousSelected === selected && previousHover === hover) return
     const bonesOnly = mode === 'skeletal'
-    main.visible = mode !== 'simplified'
-    if (simple) simple.visible = !main.visible
+    if (bonesOnly && !skeletalBones) throw Error('Await model.need(mode) before painting Skeletal')
+    painted = true
+    previousMode = mode; previousExercise = exercise; previousSelected = selected; previousHover = hover
+    layers.bones.geometry = bonesOnly ? skeletalBones : muscularBones
     muscular = mode === 'muscular'
     layers.sculpt.visible = muscular
-    const joint = main.visible ? bones.head : simpleBones.head
-    if (head.parent !== joint) joint.add(head)
     head.visible = !bonesOnly
     shorts.visible = muscular && !!exercise?.upperBody
     layers.shell.visible = layers.muscles.visible = layers.connective.visible = !bonesOnly
@@ -162,17 +173,18 @@ export async function loadModel() {
       colors[selected] ??= [255, 61, 28]
     }
     if (hover) colors[hover] = [255, 113, 72]
+    const nextIndex = muscular && colors.erector_spinae ? exposedIndex : fasciaIndex
+    const visibilityChanged = fascia.index !== nextIndex
+    fascia.setIndex(nextIndex)
     for (let cell = 0; cell < 512; cell++) {
       const muscle = (cell >= 128 && cell < 384) || isSculpt(cell)
       const ivory = muscle ? [226, 199, 171] : [242, 219, 190]
       const neutral = bonesOnly ? [230, 222, 207] : [226, 204, 182]
-      const color = colors[surfaceRegion(cell,mode)] ?? (muscular ? ivory : neutral)
+      const color = colors[regions[cell]] ?? (muscular ? ivory : neutral)
       // The U coordinate encodes a structure and V encodes baked occlusion.
-      const hidden = (mode === 'muscular' && (cell === 17 || cell === 18))
-        || (muscular && colors.erector_spinae && regions[cell] === 'thoracolumbar_fascia')
-        || (muscular && !isSculpt(cell) && sculpted.has(regions[cell]))
+      const hidden = muscular && colors.erector_spinae && regions[cell] === 'thoracolumbar_fascia'
       for (let row = 0; row < 8; row++) {
-        const shade = 1 - (1 - row / 7) * (mode === 'simplified' ? .14 : .55)
+        const shade = 1 - (1 - row / 7) * .55
         const start = (row * 2048 + cell * 4) * 4
         for (let i = start; i < start + 16; i += 4) {
           pixels[i] = color[0] * shade
@@ -183,10 +195,10 @@ export async function loadModel() {
       }
     }
     palette.needsUpdate = true
+    return visibilityChanged
   }
 
   let gear, geared, legsStill
-  const rig = () => main.visible ? bones : simpleBones
   // Build the equipment once per clip. The fitted shorts only suit straight, still legs.
   function equip(clip) {
     if (geared === clip) return
@@ -197,8 +209,8 @@ export async function loadModel() {
     gear = createGear(clip.props)
     group.add(gear.group)
     legsStill = clip.keys.every(([time]) => {
-      solve(rig(),clip,time)
-      return ['l','r'].every(s => down.clone().applyQuaternion(rig()['thigh_'+s].quaternion).angleTo(down) < .3)
+      solve(bones,clip,time)
+      return ['l','r'].every(s => down.clone().applyQuaternion(bones['thigh_'+s].quaternion).angleTo(down) < .3)
     })
   }
   function pose(clip, progress) {
@@ -206,19 +218,21 @@ export async function loadModel() {
     if (gear) {
       standing.visible = legsStill
       plank.visible = false
-      gear.update(rig(),solve(rig(),clip,progress))
+      gear.update(bones,solve(bones,clip,progress))
       return
     }
     standing.visible = !clip || clip === 'curl'
     plank.visible = !standing.visible
-    poseRig(rig(), clip, progress, muscular)
+    poseRig(bones, clip, progress, muscular)
   }
   // Points covering the body and equipment through a whole repetition.
+  const extents = new Map()
   function extent(clip) {
+    if (extents.has(clip)) return extents.get(clip)
     const points = [], box = new T.Box3()
     for (let t=0; t<=1; t+=1/12) {
       pose(clip,t)
-      for (const bone of Object.values(rig())) {
+      for (const bone of Object.values(bones)) {
         const at = bone.getWorldPosition(new T.Vector3())
         const r = bone.name === 'head' ? .17 : .06
         for (const x of [-r,r]) for (const y of [-r,r]) points.push(at.clone().add(new T.Vector3(x,y,0)),at.clone().add(new T.Vector3(0,y,x)))
@@ -228,7 +242,8 @@ export async function loadModel() {
         for (let i=0; i<8; i++) points.push(new T.Vector3(box[i&1?'max':'min'].x,box[i&2?'max':'min'].y,box[i&4?'max':'min'].z))
       }
     }
+    extents.set(clip,points)
     return points
   }
-  return { group, palette, paint, pose, extent, loadSimple }
+  return { group, palette, paint, pose, extent, need }
 }

@@ -9,14 +9,14 @@ import { exercises } from '../src/exercises.js'
 import { createGear } from '../src/props.js'
 import { solve } from '../src/solver.js'
 
-const bytes = readFileSync('public/models/simple.glb')
+const bytes = readFileSync('public/models/anatomy.glb')
 const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   .parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
 const rig = {}
-let body
+const bodies = []
 scene.traverse(o => {
   if (o.isBone) rig[o.name] = o
-  if (o.isSkinnedMesh) body = o
+  if (o.isSkinnedMesh) bodies.push(o)
 })
 
 test('every exercise has an animation', () => {
@@ -50,9 +50,11 @@ for (const [id,clip] of Object.entries(clips)) if (clip.keys) {
       if (i === frames) assert.ok(now.every((p,j) => p.distanceTo(start[j]) < .002),id+' loops')
       if (i % 30 === 0) {
         scene.updateMatrixWorld(true)
-        body.skeleton.update()
-        body.computeBoundingBox()
-        assert.ok(body.boundingBox.min.y > -.035,`${id} sinks ${body.boundingBox.min.y.toFixed(3)} at ${(i/frames).toFixed(2)}`)
+        for (const body of bodies) {
+          body.skeleton.update()
+          body.computeBoundingBox()
+          assert.ok(body.boundingBox.min.y > -.035,`${id} sinks ${body.boundingBox.min.y.toFixed(3)} at ${(i/frames).toFixed(2)}`)
+        }
       }
     }
     assert.ok(travel > .03,id+' moves')

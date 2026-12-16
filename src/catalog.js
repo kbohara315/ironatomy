@@ -36,9 +36,3 @@ for (const [cell, [base, label]] of Object.entries(cells)) {
   names[id] = muscles[id]?.[0] ?? label
 }
 
-// The simplified mesh has almost no exposed spinal extensor geometry.
-// Use the overlying surface for both highlighting and picking that group.
-export function surfaceRegion(cell, mode) {
-  const id = regions[cell]
-  return mode === 'simplified' && id === 'thoracolumbar_fascia' ? 'erector_spinae' : id
-}

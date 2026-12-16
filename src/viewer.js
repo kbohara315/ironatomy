@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { studio } from './studio'
-import { surfaceRegion, names } from './catalog'
+import { regions, names } from './catalog'
 
 // Surface landmarks for the standing pose, in metres. The last value is the label offset.
 const landmarks = {
@@ -41,7 +41,6 @@ export function createViewer(select, viewChanged, framingChanged) {
   const canvas = document.querySelector('canvas')
   const landscape = matchMedia('(orientation: landscape) and (max-height: 520px)')
   const phone = matchMedia('(max-width: 600px), (orientation: landscape) and (max-height: 520px)')
-  const cameraRow = document.querySelector('#camera-row')
   const annotations = document.querySelector('#annotations')
   const ground = document.querySelector('#ground')
   const tooltip = document.querySelector('#tooltip')
@@ -64,7 +63,7 @@ export function createViewer(select, viewChanged, framingChanged) {
   let dirty = true
   const point = new T.Vector3()
   let model, mode, floorPose, frame, width, height, scale, pending, down, hover
-  let framing, fullBody = false, classic = false, animating = false, center = .873
+  let framing, fullBody = false, classic = false, animating = false, center = .873, bottomInset = 0
   function project(x,y,z) {
     point.set(x,y,z).project(camera)
     return [(1+point.x)*width/2,(1-point.y)*height/2]
@@ -88,7 +87,7 @@ export function createViewer(select, viewChanged, framingChanged) {
       const offset = above ? (landscape.matches ? 51 : 67) + scale*.145 - py : dy * (small ? .8 : 1)
       const hidden = (phone.matches && selected) || (rear.includes(id) ? facing > -.42 : facing < .42) ||
         placed.some(p=>p.dir === dir && Math.abs(p.y-py-offset) < (label.offsetHeight+p.height)/2+6) ||
-        py+offset < 58 || py+offset > cameraRow.offsetTop-16 || (!above && dist < 5) || px<0 || px>width || py<48 || py>cameraRow.offsetTop
+        py+offset < 58 || py+offset > (height-bottomInset)-16 || (!above && dist < 5) || px<0 || px>width || py<48 || py>(height-bottomInset)
       pin.style.visibility = hidden ? 'hidden' : 'visible'
       if (hidden) continue
       placed.push({dir,y:py+offset,height:label.offsetHeight})
@@ -122,9 +121,7 @@ export function createViewer(select, viewChanged, framingChanged) {
     viewChanged(a < .4 ? 'front' : Object.keys(angle).find(key=>Math.abs(a-angle[key])<.055))
     invalidate()
   })
-  function resize() {
-    width = canvas.parentElement.clientWidth
-    height = canvas.parentElement.clientHeight
+  function reframe() {
     const next = phone.matches && classic && exercise?.upperBody && !floorPose && !frame ? (fullBody ? 'full' : 'detail') : 'default'
     if (framing !== next) {
       framing = next
@@ -134,7 +131,7 @@ export function createViewer(select, viewChanged, framingChanged) {
     const detail = framing === 'detail'
     canvas.parentElement.classList.toggle('detail',detail)
     const top = landscape.matches ? 51 : width < 810 ? (width < 600 ? 66 : 80) : Math.min(76, Math.max(36, height*.064))
-    const available = Math.max(120,cameraRow.offsetTop-top+(detail ? (landscape.matches ? 0 : 14) : -15))
+    const available = Math.max(120,(height-bottomInset)-top+(detail ? (landscape.matches ? 0 : 14) : -15))
     scale = frame ? Math.min(available/frame.height,width/frame.width)*.98 : detail ? Math.min(available/.86,width/.93) :
       Math.min(available / (floorPose ? 1.17 : 1.73), width / (floorPose ? (width < 600 ? 2.03 : 2.1) : .99))
     const y = frame ? center : floorPose ? .4 : detail ? 1.748-available/(2*scale) : .873
@@ -146,12 +143,15 @@ export function createViewer(select, viewChanged, framingChanged) {
     camera.left = -width/scale/2
     camera.right = -camera.left
     camera.updateProjectionMatrix()
+    invalidate()
+  }
+  function resize() {
+    width = canvas.parentElement.clientWidth
+    height = canvas.parentElement.clientHeight
     const ratio = Math.min(devicePixelRatio,animating && phone.matches ? 1.25 : 2)
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
-    if (canvas.width !== Math.floor(width*ratio) || canvas.height !== Math.floor(height*ratio)) {
-      renderer.setSize(width,height,false)
-    }
-    invalidate()
+    if (canvas.width !== Math.floor(width*ratio) || canvas.height !== Math.floor(height*ratio)) renderer.setSize(width,height,false)
+    reframe()
   }
   new ResizeObserver(resize).observe(canvas.parentElement)
   function view(name,exercise,clip) {
@@ -200,7 +200,7 @@ export function createViewer(select, viewChanged, framingChanged) {
       dirty = false
     }
     renderer.readRenderTargetPixels(ids,x,height-1-y,1,1,pixel)
-    if (pixel[3]) return surfaceRegion(pixel[0]+pixel[1]*256,mode)
+    if (pixel[3]) return regions[pixel[0]+pixel[1]*256]
   }
   function clearHover() {
     if (hover) {
@@ -247,9 +247,10 @@ export function createViewer(select, viewChanged, framingChanged) {
   function repaint() {
     classic = mode === 'muscular'
     canvas.parentElement.classList.toggle('classic',mode !== 'skeletal')
-    model?.paint(mode,exercise,selected,hover)
-    invalidate(false)
+    const changed = model?.paint(mode,exercise,selected,hover)
+    if (changed !== undefined) invalidate(changed)
   }
+  resize()
   view('front')
   return {
     attach(asset) {
@@ -292,6 +293,12 @@ export function createViewer(select, viewChanged, framingChanged) {
       camera.zoom = T.MathUtils.clamp(camera.zoom*factor,controls.minZoom,controls.maxZoom)
       camera.updateProjectionMatrix()
       invalidate()
+    },
+    inset(px) {
+      px = Math.max(0,px)
+      if (bottomInset === px) return
+      bottomInset = px
+      reframe()
     },
     view, labels,
   }
