@@ -105,7 +105,7 @@ function exerciseCard(id) {
   const [img, title, muscle, gear] = card.querySelectorAll('img, strong, small')
   card.dataset.id = id
   card.setAttribute('aria-label', name)
-  img.src = `thumbs/${demos.includes(id) ? id : primary[0]}.png`
+  img.src = `thumbs/${id}.webp`
   title.textContent = name
   muscle.textContent = `${area} · ${primary.map(key => muscles[key][0]).join(', ')}`
   gear.textContent = equipment.join(' + ')
@@ -436,3 +436,5 @@ $('canvas').addEventListener('webglcontextlost', () => {
   failed(Error('webglcontextlost'), '3D rendering was interrupted.')
 })
 init()
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(reg => reg.active.postMessage([location.href, ...performance.getEntriesByType('resource').map(entry => entry.name)])))

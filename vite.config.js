@@ -3,10 +3,19 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { readFile, writeFile } from 'node:fs/promises'
 
 const run = promisify(execFile)
 export default defineConfig({
   plugins:[{
+    name:'version-service-worker',
+    apply:'build',
+    async closeBundle() {
+      const sw = await readFile('dist/sw.js','utf8')
+      await writeFile('dist/sw.js',sw.replace('__BUILD_VERSION__',randomUUID()))
+    },
+  },{
     name:'exercise-fits',
     resolveId(id) { if (id === 'virtual:exercise-fits') return '\0'+id },
     async load(id) {
