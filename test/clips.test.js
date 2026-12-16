@@ -30,8 +30,7 @@ const lowest = () => {
 }
 
 test('every exercise has an animation', () => {
-  // These two are fetched from public/models instead.
-  const ids = [...Object.keys(clips),'push_up','squat']
+  const ids = Object.keys(clips)
   assert.deepEqual(ids.sort(),Object.keys(exercises).sort())
 })
 

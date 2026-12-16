@@ -19,7 +19,7 @@ import {clips} from '/src/clips/index.js'
 import {exercises} from '/src/exercises.js'
 import {regions} from '/src/catalog.js'
 const model = await loadModel()
-for (const id of ['push_up','squat']) clips[id] = await fetch('/models/'+id+'.json').then(r=>r.json())
+for (const id of ['push_up','squat']) if (!clips[id]) clips[id] = await fetch('/models/'+id+'.json').then(r=>r.json())
 const {renderer,scene,camera} = studio(document.createElement('canvas'))
 renderer.setSize(390,600,false)
 scene.add(model.group)
@@ -101,7 +101,7 @@ window.benchmark = async () => {
   viewer.pose(null,0)
   await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame)
   reads=0;const t=performance.now()
-  for(let i=0;i<20;i++){viewer.pose('curl',i/20);await new Promise(requestAnimationFrame)}
+  for(let i=0;i<20;i++){viewer.pose(clips.curl,i/20);await new Promise(requestAnimationFrame)}
   const labelReads=reads, frameMs=(performance.now()-t)/20
   const canvas=document.querySelector('canvas'),before=[canvas.width,canvas.height]
   const inset=time(()=>{viewer.inset?.(150);viewer.inset?.(144)},100)

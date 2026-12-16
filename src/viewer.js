@@ -37,7 +37,7 @@ export function fit(points, azimuth, elevation = .17) {
   return { target, position:target.clone().addScaledVector(toward,5), width, height }
 }
 
-export function createViewer(select, viewChanged, framingChanged) {
+export function createViewer(select, viewChanged) {
   const canvas = document.querySelector('canvas')
   const landscape = matchMedia('(orientation: landscape) and (max-height: 520px)')
   const phone = matchMedia('(max-width: 600px), (orientation: landscape) and (max-height: 520px)')
@@ -62,8 +62,8 @@ export function createViewer(select, viewChanged, framingChanged) {
   }
   let dirty = true
   const point = new T.Vector3()
-  let model, mode, floorPose, frame, width, height, scale, pending, down, hover
-  let framing, fullBody = false, classic = false, animating = false, center = .873, bottomInset = 0
+  let model, mode, frame, width, height, scale, pending, down, hover
+  let framing, classic = false, animating = false, center = .873, bottomInset = 0
   function project(x,y,z) {
     point.set(x,y,z).project(camera)
     return [(1+point.x)*width/2,(1-point.y)*height/2]
@@ -106,7 +106,7 @@ export function createViewer(select, viewChanged, framingChanged) {
     const [x,y] = project(0,0,.1)
     const size = scale*camera.zoom*.83
     ground.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size*.142}px`
-    ground.hidden = Math.abs(controls.getPolarAngle()-Math.PI/2) > .55 || floorPose || !!frame
+    ground.hidden = Math.abs(controls.getPolarAngle()-Math.PI/2) > .55 || !!frame
     positionLabels()
   }
   function invalidate(changed = true) {
@@ -122,10 +122,9 @@ export function createViewer(select, viewChanged, framingChanged) {
     invalidate()
   })
   function reframe() {
-    const next = phone.matches && classic && exercise?.upperBody && !floorPose && !frame ? (fullBody ? 'full' : 'detail') : 'default'
+    const next = phone.matches && classic && exercise?.upperBody && !frame ? 'detail' : 'default'
     if (framing !== next) {
       framing = next
-      framingChanged(framing)
       camera.zoom = 1
     }
     const detail = framing === 'detail'
@@ -133,8 +132,8 @@ export function createViewer(select, viewChanged, framingChanged) {
     const top = landscape.matches ? 51 : width < 810 ? (width < 600 ? 66 : 80) : Math.min(76, Math.max(36, height*.064))
     const available = Math.max(120,(height-bottomInset)-top+(detail ? (landscape.matches ? 0 : 14) : -15))
     scale = frame ? Math.min(available/frame.height,width/frame.width)*.98 : detail ? Math.min(available/.86,width/.93) :
-      Math.min(available / (floorPose ? 1.17 : 1.73), width / (floorPose ? (width < 600 ? 2.03 : 2.1) : .99))
-    const y = frame ? center : floorPose ? .4 : detail ? 1.748-available/(2*scale) : .873
+      Math.min(available / 1.73, width / .99)
+    const y = frame ? center : detail ? 1.748-available/(2*scale) : .873
     camera.position.y += y-center
     controls.target.y += y-center
     center = y
@@ -159,7 +158,6 @@ export function createViewer(select, viewChanged, framingChanged) {
     camera.zoom = 1
     frame = null
     if (clip?.keys) {
-      floorPose = false
       const azimuth = name === 'demo' ? T.MathUtils.degToRad(clip.view) : angle[name]
       let views = fits.get(clip)
       if (!views) fits.set(clip,views = new Map())
@@ -171,10 +169,9 @@ export function createViewer(select, viewChanged, framingChanged) {
       controls.update()
       return resize()
     }
-    floorPose = exercise === 'push_up'
-    const a = name === 'demo' ? (floorPose ? 1.15 : exercise === 'curl' ? .82 : 1.02) : angle[name]
-    controls.target.set(0, center, floorPose ? .8 : .089)
-    camera.position.set(Math.sin(a)*4, floorPose ? .97 : name === 'portrait' ? .065 : .18, Math.cos(a)*4).add(controls.target)
+    const a = name === 'demo' ? 1.02 : angle[name]
+    controls.target.set(0, center, .089)
+    camera.position.set(Math.sin(a)*4, name === 'portrait' ? .065 : .18, Math.cos(a)*4).add(controls.target)
     controls.update()
     resize()
   }
@@ -271,15 +268,6 @@ export function createViewer(select, viewChanged, framingChanged) {
       selected = id
       repaint()
       if (changed) resize()
-    },
-    toggleFraming() {
-      if (framing === 'default') return false
-      fullBody = !fullBody
-      camera.position.sub(controls.target)
-      controls.target.set(0,center,.089)
-      camera.position.add(controls.target)
-      resize()
-      return true
     },
     playback(on) {
       if (on === animating) return

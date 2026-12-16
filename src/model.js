@@ -40,7 +40,7 @@ export async function loadModel() {
     o.geometry.setAttribute('uv',uv)
   })
   const standing = shorts.getObjectByName('standing')
-  const plank = shorts.getObjectByName('plank')
+  shorts.getObjectByName('plank').removeFromParent()
   const pixels = new Uint8Array(2048 * 8 * 4)
   const palette = new T.DataTexture(pixels, 2048, 8)
   palette.magFilter = palette.minFilter = T.LinearFilter
@@ -217,12 +217,10 @@ export async function loadModel() {
     equip(clip)
     if (gear) {
       standing.visible = legsStill
-      plank.visible = false
       gear.update(bones,solve(bones,clip,progress))
       return
     }
-    standing.visible = !clip || clip === 'curl'
-    plank.visible = !standing.visible
+    standing.visible = true
     poseRig(bones, clip, progress, muscular)
   }
   // Points covering the body and equipment through a whole repetition.

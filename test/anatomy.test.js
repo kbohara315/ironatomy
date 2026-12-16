@@ -7,7 +7,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { muscles, regions, names } from '../src/catalog.js'
 import { exercises, demos, groups, matchesExercise } from '../src/exercises.js'
 import { createHead } from '../src/model.js'
-import { poseRig } from '../src/motion.js'
+import { solve } from '../src/solver.js'
+import { clips } from '../src/clips/index.js'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 for (const model of ['anatomy']) {
@@ -42,10 +43,10 @@ for (const model of ['anatomy']) {
         assert.ok(parts.has(target) && names[target], target)
       }
       if (!demos.includes(id)) continue
-      const clip = id === 'curl' ? id : JSON.parse(readFileSync('public/models/'+id+'.json'))
+      const clip = clips[id]
       const joint = id === 'curl' ? rig.hand_l : rig.head
       const height = progress => {
-        poseRig(rig,clip,progress,model === 'anatomy')
+        solve(rig,clip,progress)
         return joint.getWorldPosition(new Vector3()).y
       }
       const start = height(0)

@@ -289,17 +289,13 @@ function failed(error, text) {
 async function init() {
   renderList()
   try {
-    viewer = createViewer(select, view => { views.value = ['front', 'side', 'back'].includes(view) ? view : null }, () => {})
+    viewer = createViewer(select, view => { views.value = ['front', 'side', 'back'].includes(view) ? view : null })
     cover()
   } catch (error) {
     return failed(error, 'Unable to start 3D. Enable WebGL 2 and reload.')
   }
   try {
-    [model] = await Promise.all([loadModel(), ...['push_up', 'squat'].map(async id => {
-      const response = await fetch('models/' + id + '.json')
-      if (!response.ok) throw Error('Missing exercise motion')
-      clips[id] = await response.json()
-    })])
+    model = await loadModel()
     viewer.attach(model)
     layers.disabled = play.disabled = scrub.disabled = $('#prev').disabled = $('#next').disabled = false
     choose(active, !reduced)

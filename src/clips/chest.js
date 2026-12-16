@@ -38,6 +38,11 @@ const deck = angle => {
 }
 
 export default {
+  push_up: {
+    duration:3, view:66, props:[],
+    base:{ ...inclinePlank(16.5), legs:toes, arms:palms },
+    keys:lower(inclinePlank(2)),
+  },
   bench_press: {
     duration: 3, view: 70,
     props: [{ kind:'bench', pos:[0,0,-.1], length:.95, seat:.3 }, { kind:'rack', pos:[0,0,-.95], hook:1.02, height:1.2 }, { kind:'barbell', at:'hands' }],

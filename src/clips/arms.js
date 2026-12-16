@@ -28,6 +28,7 @@ const overhead = { dir:[.07,1,-.12], elbow:[0,0,1], bend:4, twist:90 }
 const idle = { dir:[-.22,-1,.04], elbow:[0,0,-1], bend:8, twist:90 }
 
 export default {
+  curl: { duration:3, view:47, props:[], base:{ ...stand, ...curl(0, 4) }, keys:curlKeys(0, 122) },
   dumbbell_curl: {
     duration: 3.4, view: 50,
     props: [{ kind: 'dumbbell', at: 'handL', rot: [0, 0, 0] }, { kind: 'dumbbell', at: 'handR' }],
