@@ -7,12 +7,14 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { preview } from 'vite'
 
-// Keep these in step with the interface.
+// Keep these in step with the interface. The sheet is always present, so "open" switches to the
+// biggest body area (Legs, 39 exercises). Picking an exercise (bench press, as in the baseline) plays it, so
+// there is no separate play step; the pick also includes switching back to the Chest list.
 const ui = {
-  open: `document.querySelector('#browse').click()`,
+  open: `document.querySelector('ui-toggle[value=Legs] button').click()`,
   list: '#results',
-  pick: `[...document.querySelectorAll('#results .exercise-card')].find(b => b.dataset.id === 'bench_press').click()`,
-  play: `document.querySelector('#play').click()`,
+  pick: `document.querySelector('ui-toggle[value=Chest] button').click(); [...document.querySelectorAll('#results .exercise-card')].find(b => b.dataset.id === 'bench_press').click()`,
+  play: ``,
   ready: `!document.querySelector('#play').disabled`,
 }
 const wait = ms => new Promise(done => setTimeout(done,ms))
