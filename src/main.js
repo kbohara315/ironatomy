@@ -366,6 +366,10 @@ $('#find').onclick = () => {
       field.blur()
     })
     fill()
+  }).catch(error => {
+    console.error(error)
+    loading = null
+    toast('Search failed to load. Tap search to try again.')
   })
 }
 async function copyLink() {

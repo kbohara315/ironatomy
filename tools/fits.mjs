@@ -24,4 +24,4 @@ export async function exerciseFits() {
   return fits
 }
 
-if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) console.log(JSON.stringify(await exerciseFits()))
+if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) console.log(JSON.stringify(await exerciseFits(),(key,value) => typeof value === 'number' ? Math.round(value*1e5)/1e5 : value)) // a hundredth of a millimetre
