@@ -140,10 +140,10 @@ ui-toast { margin: var(--top) 8px 0; display: flex; align-items: center; gap: 12
 ui-toast-action button { padding: 0 12px; color: #ffb09c; font-weight: 700 }
 
 /* Side panel on wide screens */
-@media (max-width: 820px) { body:has([data-expanded]) #camera-row { display: none } }
-@media (min-width: 821px) {
-  :root { --panel: 440px }
-  ui-drawer-content { width: 440px; margin-left: auto; border-radius: 0 }
+@media not ((min-width: 821px) or ((orientation: landscape) and (max-height: 520px))) { body:has([data-expanded]) #camera-row { display: none } }
+@media (min-width: 821px), (orientation: landscape) and (max-height: 520px) {
+  :root { --panel: min(440px, 52vw) }
+  ui-drawer-content { width: var(--panel); margin-left: auto; border-radius: 0 }
   ui-drawer-handle { display: none }
   ui-drawer-content { padding-top: 8px }
   .exercise-card { padding: 8px 12px }

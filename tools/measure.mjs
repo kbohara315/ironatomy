@@ -72,7 +72,16 @@ try {
   const report = { downloadKB:Math.round(download/1024), triangles:await run('window.triangles') }
   report.openMs = await time(ui.open)
   report.listElements = await run(`document.querySelectorAll('${ui.list} *').length`)
-  report.pickAndPlayMs = await time(ui.pick+';'+ui.play)
+  // From the tap until the frame after the new exercise is first drawn, including shader work.
+  Object.assign(report,await run(`(async () => {
+    const start = performance.now(), before = window.drawn;
+    ${ui.pick}; ${ui.play}
+    const pickAndPlayMs = Math.round(performance.now()-start)
+    const next = () => new Promise(requestAnimationFrame)
+    do await next(); while (window.drawn === before)
+    await next()
+    return { pickAndPlayMs, firstFrameMs:Math.round(performance.now()-start) }
+  })()`))
   console.log(report)
 } finally {
   chrome.kill()

@@ -10,7 +10,7 @@ Phone viewport 390x844, production build. Measured with `tools/measure.mjs`. Tim
 |---|---|---|---|
 | Taps from opening the app to a playing exercise | 3 or more | 0 (next exercise: 1) | - |
 | Open the library | 197 ms, 2,586 elements | <= 20 ms, <= 260 elements | 10x |
-| Pick an exercise and start playing (scripted) | 658 ms | <= 65 ms | 10x |
+| Pick an exercise: until the next frame is drawn (`firstFrameMs`) | about 710 ms | <= 71 ms | 10x, unproven |
 | Download on a repeat visit | not cached beyond host defaults | about 0 KB, works offline | > 10x |
 | Triangles drawn in the default view | 344,574 | as few as possible with an identical picture | measured in G1 |
 | Compressed download before play works | 2,357 KB | as small as possible at full detail | measured in G1 |
@@ -67,3 +67,7 @@ S1 and G1 run at the same time. Both code against this:
 - `model.loadSimple` and the `simplified` mode no longer exist.
 - The viewer still uses `canvas`, its parent element, `#annotations`, `#ground` and `#tooltip`.
 - `push_up.json` and `squat.json` are fetched by `main.js` until G2.
+
+## Status (2026-12-17)
+
+S1, G1 and R1 are done. `firstFrameMs` replaced the old scripted number, which stopped before the new exercise was drawn. After S1 and G1 it is 529 to 745 ms, so no real gain yet. G2 and G3 are done together by one builder.

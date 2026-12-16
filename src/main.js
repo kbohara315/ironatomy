@@ -19,9 +19,9 @@ document.querySelectorAll('[data-icon]').forEach(i => i.replaceWith(createElemen
 
 const [drawer, stage, play, scrub, results, query, gear, views, layers] =
   ['ui-drawer', '#stage', '#play', '#scrub', '#results', '#query', '#gear', '#views', '#layers'].map($)
-const wide = matchMedia('(min-width: 821px)')
+const wide = matchMedia('(min-width: 821px), (orientation: landscape) and (max-height: 520px)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-let viewer, model, selected, active = 'push_up', area = exercises[active].area, mode = 'muscular'
+let viewer, model, selected, active = 'push_up', area = exercises[active].area, mode = 'muscular', wanted = mode
 let labels = true, loop = true, rate = 1, playing = false, demo = false, progress = 0, previous, frame, ids = []
 
 // Sheet height and snap points depend on the safe-area insets (read from a probe element).
@@ -49,12 +49,16 @@ function repaint() {
 function select(id, fromList = false) {
   if (id && id === selected) id = null
   if (id) pause()
-  if (fromList && id && mode === 'skeletal') setMode('muscular')
   selected = id
-  if (fromList && id) reset(muscles[id][3] ?? 'front')
-  else repaint()
+  if (fromList && id) {
+    muscular()
+    lower()
+    reset(muscles[id][3] ?? 'front')
+  } else repaint()
 }
-$('#selection button').onclick = () => select(null)
+$('#selection button').onclick = () => { select(null); $('canvas').focus() }
+// Choosing a label rebuilds the labels, so move focus to the description.
+$('#annotations').onclick = () => $('#selection button').focus()
 const seconds = () => clips[active]?.duration ?? 3
 
 function showExercise() {
@@ -83,6 +87,7 @@ function exerciseCard(id) {
   const card = cardTemplate.cloneNode(true)
   const [img, title, muscle, gear] = card.querySelectorAll('img, strong, small')
   card.dataset.id = id
+  card.setAttribute('aria-label', name)
   img.src = `thumbs/${demos.includes(id) ? id : primary[0]}.png`
   title.textContent = name
   muscle.textContent = `${area} · ${primary.map(key => muscles[key][0]).join(', ')}`
@@ -132,7 +137,7 @@ function choose(id, run = true) {
   area = exercises[id].area
   selected = null
   demo = true
-  if (mode === 'skeletal') setMode('muscular')
+  muscular()
   if (!ids.includes(id)) {
     areas.value = [area]
     query.value = gear.value = ''
@@ -142,24 +147,25 @@ function choose(id, run = true) {
   results.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
   repaint()
   viewer.view('demo', id, clips[id])
-  seek(0)
+  progress = 0
   if (run) start()
-  else pause()
-  if (drawer.snapPoint === 1 && !wide.matches) {
-    drawer.snapPoint = 0.5 // Programmatic moves fire no snappointchange.
-    cover(0.5)
+  else {
+    seek(0)
+    pause()
   }
+  lower()
 }
 function step(direction) {
-  if (ids.length) choose(ids[ids.includes(active) ? (ids.indexOf(active) + direction + ids.length) % ids.length : 0])
+  if (model && ids.length) choose(ids[ids.includes(active) ? (ids.indexOf(active) + direction + ids.length) % ids.length : 0])
 }
 $('#prev').onclick = () => step(-1)
 $('#next').onclick = () => step(1)
 let swipe
 const player = $('#player')
-player.onpointerdown = e => { swipe = e.target.closest('ui-slider, button') ? null : e.clientX }
+player.onpointerdown = e => { swipe = e.target.closest('ui-slider, button') ? null : e }
 document.addEventListener('pointerup', e => {
-  if (swipe != null && Math.abs(e.clientX - swipe) > 48) step(e.clientX < swipe ? 1 : -1)
+  const x = e.clientX - swipe?.clientX, y = e.clientY - swipe?.clientY
+  if (Math.abs(x) > Math.max(48, 2 * Math.abs(y))) step(x < 0 ? 1 : -1)
   swipe = null
 })
 
@@ -209,6 +215,7 @@ scrub.addEventListener('valuechange', e => {
 $('#speed').onclick = e => {
   rate = rate === 2 ? .5 : rate + .5
   e.currentTarget.textContent = rate + '×'
+  e.currentTarget.setAttribute('aria-label', `Playback speed ${rate}×`)
 }
 $('#loop').addEventListener('pressedchange', e => { loop = e.detail.value })
 
@@ -220,9 +227,26 @@ function reset(view) {
   viewer?.view(view)
   seek(0)
 }
-views.addEventListener('valuechange', e => demo ? viewer.view(e.detail.value, active, clips[active]) : viewer?.view(e.detail.value))
+const look = view => demo ? viewer.view(view, active, clips[active]) : viewer?.view(view)
+views.addEventListener('valuechange', e => look(e.detail.value))
+// Choosing the current view again re-centres the body.
+views.onclick = e => {
+  const view = e.target.closest('ui-segmented-control-item')?.getAttribute('value')
+  if (view && view === views.value) look(view)
+}
+// Muscular is always loaded, so this also overrides a layer that is still loading.
+function muscular() {
+  wanted = mode = layers.value = 'muscular'
+}
 async function setMode(layer) {
-  try { await model?.need(layer) } catch (error) { return failed(error, 'That layer failed to load.') }
+  wanted = layer
+  try { await model.need(layer) } catch (error) {
+    console.error(error)
+    if (wanted !== layer) return
+    wanted = layers.value = mode
+    return toast('That layer failed to load.', { action: { label: 'Retry', onAction: () => setMode(layer) } })
+  }
+  if (wanted !== layer) return
   mode = layer
   layers.value = layer
   select(null)
@@ -243,9 +267,19 @@ function cover(point = drawer.snapPoint ?? .5) {
   root.setProperty('--seen', seen + 'px')
   stage.style.setProperty('--inset', px + 'px')
   viewer?.inset(px + 62) // The view buttons sit above the sheet.
+  $('ui-tabs').inert = !wide.matches && String(point).endsWith('px')
+}
+// Programmatic moves fire no snappointchange.
+function half() {
+  drawer.snapPoint = .5
+  cover(.5)
+}
+function lower() {
+  if (drawer.snapPoint === 1 && !wide.matches) half()
 }
 drawer.addEventListener('snappointchange', e => cover(e.detail.value))
 addEventListener('resize', () => { snaps(); cover() })
+wide.onchange = () => { if (!wide.matches) half() }
 
 function failed(error, text) {
   console.error(error)
@@ -267,7 +301,7 @@ async function init() {
       clips[id] = await response.json()
     })])
     viewer.attach(model)
-    play.disabled = scrub.disabled = $('#prev').disabled = $('#next').disabled = false
+    layers.disabled = play.disabled = scrub.disabled = $('#prev').disabled = $('#next').disabled = false
     choose(active, !reduced)
   } catch (error) {
     failed(error, 'Anatomy failed to load.')

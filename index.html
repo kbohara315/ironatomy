@@ -12,13 +12,13 @@
   <main id="stage">
     <div id="viewport">
       <div id="ground"></div>
-      <canvas aria-label="3D anatomy. Drag to rotate, pinch or scroll to zoom, and use two fingers or right-drag to pan. Tap a muscle to inspect it."></canvas>
+      <canvas tabindex="-1" aria-label="3D anatomy. Drag to rotate, pinch or scroll to zoom, and use two fingers or right-drag to pan. Tap a muscle to inspect it."></canvas>
       <div id="annotations"></div>
       <div id="tooltip" hidden></div>
     </div>
     <div class="top">
       <img src="/mark.svg" alt="Ironatomy">
-      <ui-segmented-control id="layers" aria-label="Anatomy layer" default-value="muscular">
+      <ui-segmented-control id="layers" aria-label="Anatomy layer" default-value="muscular" disabled>
         <ui-segmented-control-indicator></ui-segmented-control-indicator>
         <ui-segmented-control-item value="muscular">Muscular</ui-segmented-control-item>
         <ui-segmented-control-item value="skeletal">Skeletal</ui-segmented-control-item>
@@ -68,7 +68,7 @@
             </ui-slider-track>
           </ui-slider-control>
         </ui-slider>
-        <button id="speed" aria-label="Playback speed">1×</button>
+        <button id="speed" aria-label="Playback speed 1×">1×</button>
         <ui-toggle id="loop" default-pressed><button aria-label="Loop animation"><i data-icon="repeat"></i></button></ui-toggle>
       </div>
       <ui-tabs default-value="list">

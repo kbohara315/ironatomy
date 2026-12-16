@@ -19,7 +19,7 @@ scene.traverse(o => {
   if (o.isSkinnedMesh) bodies.push(o)
 })
 
-// Every eighth vertex of the dense model, about 20,000 points, finds the lowest point of the body.
+// Every eighth vertex of the dense model finds the lowest point of the body to within a few millimetres.
 const lowest = () => {
   const at = new Vector3()
   let low = Infinity
