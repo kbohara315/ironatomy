@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/mark.svg">
+  <title>Kinetix — Interactive muscle atlas</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/mark.svg" alt="">Kinetix</div>
+    <nav aria-label="Workspace">
+      <button id="anatomy" aria-pressed="false"><i data-icon="person"></i>Anatomy</button>
+      <button id="exercises" aria-pressed="true"><i data-icon="weight"></i>Exercises</button>
+    </nav>
+    <div class="help">
+      <button id="controls" aria-label="Viewer controls"><i data-icon="mouse"></i><span>Controls</span></button>
+      <button id="about" title="About Kinetix" aria-label="Help and credits"><i data-icon="help"></i></button>
+    </div>
+  </header>
+  <main>
+    <section id="stage" aria-label="3D anatomy viewer">
+      <div id="viewport">
+        <div id="ground"></div>
+        <canvas aria-label="3D anatomy. Drag to rotate, pinch or scroll to zoom, and use two fingers or right-drag to pan. Tap a muscle to inspect it."></canvas>
+        <div id="annotations"></div>
+        <div id="tooltip" hidden></div>
+      </div>
+      <div class="stage-top">
+        <div class="float segmented" id="layers" role="group" aria-label="Anatomy layer">
+          <button data-mode="muscular" aria-pressed="true"><i data-icon="biceps"></i>Muscular</button>
+          <button data-mode="simplified" aria-pressed="false"><i data-icon="person"></i>Simplified</button>
+          <button data-mode="skeletal" aria-pressed="false"><i data-icon="bone"></i>Skeletal</button>
+        </div>
+        <button class="float" id="labels" aria-pressed="true" aria-label="Show muscle labels"><i data-icon="tag"></i><span>Labels</span><span class="switch"></span></button>
+      </div>
+      <div id="selection" class="float" hidden><span></span><button aria-label="Clear selection"><i data-icon="close"></i></button></div>
+      <div class="tools" id="camera-tools">
+        <div class="float">
+          <button id="plus" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+          <button id="minus" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+        </div>
+        <div class="float">
+          <button id="pan" title="Pan by dragging" aria-label="Pan by dragging" aria-pressed="false"><i data-icon="move"></i></button>
+          <button id="reset" title="Reset view and pose" aria-label="Reset view and pose"><i data-icon="reset"></i></button>
+          <button id="expand" title="Full screen" aria-label="Full screen"><i data-icon="expand"></i></button>
+        </div>
+      </div>
+      <div id="camera-row">
+        <button class="float" id="framing" aria-label="Show full body"><i data-icon="person"></i></button>
+        <div class="float segmented" id="views" role="group" aria-label="Camera view">
+          <button data-view="front" aria-pressed="true">Front</button>
+          <button data-view="side" aria-pressed="false">Side</button>
+          <button data-view="back" aria-pressed="false">Back</button>
+        </div>
+        <button class="float" id="tools-toggle" aria-label="Camera tools" aria-expanded="false" aria-controls="camera-tools"><i data-icon="tools"></i></button>
+      </div>
+      <div class="float" id="player" role="group" aria-label="Exercise animation">
+        <button id="play" aria-label="Play animation"><i data-icon="play"></i></button>
+        <strong id="exercise-name"></strong>
+        <span id="current">0:00</span>
+        <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Animation progress">
+        <span id="duration">0:03</span>
+        <button id="speed" title="Change playback speed" aria-label="Playback speed">1×</button>
+        <button id="repeat" title="Loop animation" aria-label="Loop animation" aria-pressed="true"><i data-icon="repeat"></i></button>
+      </div>
+      <div id="notice" class="float" role="status"><span>Loading anatomy…</span><button hidden>Retry</button></div>
+    </section>
+    <aside>
+      <div id="library">
+        <section>
+          <h1>Exercise library</h1>
+          <div id="options"></div>
+        </section>
+        <section class="activation">
+          <h2>Muscles worked</h2>
+          <div id="targets"></div>
+        </section>
+        <details>
+          <summary><i data-icon="book"></i>How to perform<i data-icon="down"></i></summary>
+          <ol id="steps"></ol>
+        </details>
+      </div>
+      <section id="explorer" hidden>
+        <h1>Muscle explorer</h1>
+        <label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="Find a muscle" aria-label="Search muscles"></label>
+        <div id="muscle-list"></div>
+      </section>
+    </aside>
+  </main>
+  <dialog id="guide">
+    <form method="dialog"><button aria-label="Close"><i data-icon="close"></i></button></form>
+    <div id="instructions">
+      <h2>Viewer controls</h2>
+      <dl>
+        <dt>Rotate</dt><dd>Drag with one finger or the left mouse button.</dd>
+        <dt>Pan</dt><dd>Drag with two fingers or the right mouse button. You can also select the move tool.</dd>
+        <dt>Zoom</dt><dd>Pinch, scroll, or use + and −.</dd>
+        <dt>Inspect</dt><dd>Hover or tap a muscle or bone. Tap empty space to clear the selection.</dd>
+        <dt>Animate</dt><dd>Choose an exercise, then press play or drag the timeline. The reset arrow restores the standing pose.</dd>
+      </dl>
+    </div>
+    <div id="credits" hidden>
+      <h2>About Kinetix</h2>
+      <p>Explore how major muscles contribute to movement. The poses and target groups are illustrative. Individual anatomy and muscle recruitment vary.</p>
+      <p><a href="https://github.com/robin38n/human-muscle-rig">human-muscle-rig</a> © 2026 Robin Neubauer, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Adapted from <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/">BodyParts3D</a>, © The Database Center for Life Science licensed under CC Attribution 4.0 International.</p>
+      <p>Adaptations include reshaped geometry, surface shading, a custom curl, extracted motion tracks, and thumbnail renders.</p>
+    </div>
+  </dialog>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

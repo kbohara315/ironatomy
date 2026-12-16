@@ -1,0 +1,190 @@
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { poseRig } from './motion.js'
+import { regions } from './catalog.js'
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+const load = name => loader.loadAsync('/models/' + name + '.glb').then(gltf => gltf.scene)
+
+export function createHead(palette) {
+  const geometry = new T.SphereGeometry(1, 64, 48)
+  const { position, uv } = geometry.attributes
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i)
+    // Taper the lower half and bring the chin slightly forward.
+    position.setX(i, position.getX(i) * (1 + .14*y))
+    position.setZ(i, position.getZ(i) - .15*y)
+    uv.setXY(i, 480.5/512, .9375)
+  }
+  geometry.scale(.082, .12, .103)
+  geometry.translate(0, .055, .023)
+  geometry.computeVertexNormals()
+  return new T.Mesh(geometry, new T.MeshStandardMaterial({ map: palette, roughness: .8 }))
+}
+
+export async function loadModel() {
+  const [main, shorts] = await Promise.all([load('anatomy'), load('shorts')])
+  const group = new T.Group()
+  group.add(main)
+  const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: .94 })
+  shorts.traverse(o => {
+    if (!o.isMesh) return
+    o.material = cloth
+    // Reserve the last palette cell for clothing so it cannot select a muscle.
+    const uv = new T.BufferAttribute(new Float32Array(o.geometry.attributes.position.count * 2),2)
+    for (let i=0; i<uv.count; i++) uv.setX(i,511.5/512)
+    o.geometry.setAttribute('uv',uv)
+  })
+  const standing = shorts.getObjectByName('standing')
+  const plank = shorts.getObjectByName('plank')
+  const pixels = new Uint8Array(2048 * 8 * 4)
+  const palette = new T.DataTexture(pixels, 2048, 8)
+  palette.magFilter = palette.minFilter = T.LinearFilter
+  palette.colorSpace = T.SRGBColorSpace
+  const head = createHead(palette)
+  const layers = {}
+  function bind(scene) {
+    let skeleton
+    scene.traverse(o => {
+      if (!o.isSkinnedMesh) return
+      skeleton = o.skeleton
+      layers[o.material.name] = o
+      o.frustumCulled = false
+      o.material = new T.MeshStandardMaterial({ map: palette, alphaTest: .5, roughness: .69 })
+    })
+    return Object.fromEntries(skeleton.bones.map(bone => [bone.name, bone]))
+  }
+  const bones = bind(main)
+  bones.pelvis.add(shorts)
+  let muscular
+  // The sculpt's second UV set follows each muscle from origin to insertion.
+  layers.sculpt.material.roughness = .58
+  layers.sculpt.material.onBeforeCompile = shader => {
+    const varying = 'varying vec2 flow;\n'
+    shader.vertexShader = 'attribute vec2 uv1;\n' + varying + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nflow = uv1;')
+    shader.fragmentShader = varying + shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+      #include <normal_fragment_maps>
+      float cell = floor(vMapUv.x * 512.);
+      float across = 2.*flow.x-1., along = flow.y;
+      float scale = cell < 420. ? (cell == 240. || cell == 241. ? 32. : 23.) :
+                    cell < 422. ? 41. : cell < 424. ? 32. : cell < 428. ? 27. : cell < 430. ? 63. : 19.;
+      float p = across*scale;
+      float footprint = length(vec2(dFdx(p),dFdy(p)));
+      p += .17*sin(1.84*p+2.6*along) + .24*cos(.87*p-3.7*along);
+      float phase = p*6.2831853;
+      float bundle = phase*.327 + .61*sin(phase*.154+along*3.);
+      float strand = phase + .50*sin(phase*.37+4.8*along);
+      float density = .91 + .18*sin(phase*.12-6.*along) + .1*cos(phase*.36+8.*along);
+      float fine = phase*2.16 + .61*sin(phase*.58+6.*along);
+      float detail = 1.-smoothstep(.17,.54,footprint);
+      float micro = 1.-smoothstep(.08,.24,footprint);
+      float broad = 1.-smoothstep(.56,1.4,footprint);
+      float groove = .5-.5*cos(strand);
+      float seam = .5-.5*cos(bundle);
+      float relief = .087*cos(fine)*micro + (.15-.52*groove*groove)*detail*density
+                    + (.09-.424*seam*seam*seam)*broad*density;
+      float tendon = 1.-smoothstep(.0,cell < 420. ? .135 : cell < 422. ? .054 : .16,min(along,1.-along));
+      float light = smoothstep(-.7,.7,normal.y-.28*normal.x);
+      diffuseColor.rgb *= mix(vec3(.77,.68,.63),vec3(1.26,1.23,1.17),light);
+      diffuseColor.rgb *= 1.09 + relief;
+      diffuseColor.rgb += vec3(.16,.115,.083)*pow(1.-abs(normal.z),3.);
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.91,.73,.53)*vMapUv.y, .78*tendon);
+      // Convert the ridge height in metres to a surface gradient in view space.
+      vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+      vec3 tx = cross(dy,normal), ty = cross(normal,dx);
+      float det = dot(dx,tx);
+      float slope = -.47*groove*sin(strand)*detail - .21*seam*seam*sin(bundle)*broad;
+      vec3 grad = slope * (dFdx(phase)*tx + dFdy(phase)*ty);
+      normal = normalize(abs(det)*normal - sign(det)*.00068*density*grad);
+    `)
+  }
+  // Keep striations attached to the tissue as it bends by sampling the rest position.
+  layers.muscles.material.onBeforeCompile = shader => {
+    const varying = 'varying vec3 rest;\n'
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      rest = (modelMatrix * vec4(position, 1.)).xyz;
+    `)
+    shader.fragmentShader = varying + shader.fragmentShader.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      float cell = floor(vMapUv.x * 512.);
+      float x = abs(rest.x), y = rest.y, z = rest.z;
+      float band = x + .10*z + .003*sin(y*17. + x*12.);
+      if (cell >= 182. && cell <= 185.) {
+        band = .065*atan(z-.058,x-.18) + .26*(y-1.28);
+      } else if (cell >= 198. && cell <= 199.) {
+        band = .042*atan(x-.213+.13*(y-1.16),.070-z) - .065*y;
+      } else if (cell >= 214. && cell <= 239.) {
+        band = .032*atan(x-.248+.18*(y-.93),z-.11+.37*(y-.93)) + .071*y;
+      } else if (cell >= 178. && cell <= 179.) {
+        band = .063*atan(x-.015,y-1.31) + .023*z;
+      } else if (cell >= 138. && cell <= 141.) {
+        band = .54*y - .39*x;
+      }
+      float f = band*1530. + 1.8*sin(band*162.) + .68*sin(37.*y+54.*x+31.*z);
+      float fine = 1.-smoothstep(2.8,6.2,fwidth(f));
+      float fiber = .139*sin(f)+.077*sin(f*1.58)+.09*cos(.44*f);
+      diffuseColor.rgb *= 1.+fiber*fine+.026*cos(f*.32);
+    `)
+  }
+
+  let simple, simpleBones
+  async function loadSimple() {
+    simple = await load('simple')
+    simpleBones = bind(simple)
+    simple.visible = false
+    group.add(simple)
+  }
+
+  const isSculpt = cell => cell >= 420 && cell <= 433
+  const sculpted = new Set(Object.keys(regions).filter(isSculpt).map(cell => regions[cell]))
+  function paint(mode, exercise, selected, hover) {
+    const bonesOnly = mode === 'skeletal'
+    main.visible = mode !== 'simplified'
+    if (simple) simple.visible = !main.visible
+    muscular = mode === 'muscular'
+    layers.sculpt.visible = muscular
+    const joint = main.visible ? bones.head : simpleBones.head
+    if (head.parent !== joint) joint.add(head)
+    head.visible = !bonesOnly
+    shorts.visible = muscular && !!exercise?.upperBody
+    layers.shell.visible = layers.muscles.visible = layers.connective.visible = !bonesOnly
+    const colors = {}
+    for (const id of exercise?.primary ?? []) colors[id] = bonesOnly ? [252, 54, 30] : [191, 78, 62]
+    for (const id of exercise?.secondary ?? []) colors[id] = bonesOnly ? [255, 151, 43] : [220, 147, 64]
+    if (selected) {
+      for (const key of Object.keys(colors)) if (key !== selected) delete colors[key]
+      colors[selected] ??= [255, 61, 28]
+    }
+    if (hover) colors[hover] = [255, 113, 72]
+    for (let cell = 0; cell < 512; cell++) {
+      const muscle = (cell >= 128 && cell < 384) || isSculpt(cell)
+      const ivory = muscle ? [226, 199, 171] : [242, 219, 190]
+      const neutral = bonesOnly ? [230, 222, 207] : [226, 204, 182]
+      const color = colors[regions[cell]] ?? (muscular ? ivory : neutral)
+      // The U coordinate encodes a structure and V encodes baked occlusion.
+      const hidden = (mode === 'muscular' && (cell === 17 || cell === 18))
+        || (muscular && !isSculpt(cell) && sculpted.has(regions[cell]))
+      for (let row = 0; row < 8; row++) {
+        const shade = 1 - (1 - row / 7) * (mode === 'simplified' ? .14 : .55)
+        const start = (row * 2048 + cell * 4) * 4
+        for (let i = start; i < start + 16; i += 4) {
+          pixels[i] = color[0] * shade
+          pixels[i+1] = color[1] * shade
+          pixels[i+2] = color[2] * shade
+          pixels[i+3] = hidden ? 0 : 255
+        }
+      }
+    }
+    palette.needsUpdate = true
+  }
+
+  function pose(clip, progress) {
+    standing.visible = !clip || clip === 'curl'
+    plank.visible = !standing.visible
+    poseRig(main.visible ? bones : simpleBones, clip, progress, muscular)
+  }
+  return { group, palette, paint, pose, loadSimple }
+}
