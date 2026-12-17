@@ -69,8 +69,10 @@ canvas:active { cursor: grabbing!important }
 ui-segmented-control { position: relative; display: inline-flex; padding: 3px; gap: 1px }
 ui-segmented-control-item { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 11px; color: var(--muted); font-size: 14px; font-weight: 550; cursor: pointer; user-select: none }
 ui-segmented-control-item[data-checked] { background: #222428; color: #fff }
+#body { position: absolute; top: calc(var(--top) + 56px); right: 8px }
 #views { position: absolute; left: 50%; bottom: calc(var(--inset,0px) + 10px); translate: -50% }
 #selection { position: absolute; top: calc(var(--top) + 56px); left: 8px; max-width: min(320px, calc(100% - 16px)); display: flex; align-items: flex-start; gap: 4px; padding: 10px 4px 6px 14px; font-size: 13px; line-height: 1.45 }
+@media (max-width: 600px), (orientation: landscape) and (max-height: 520px) { #selection { top: calc(var(--top) + 112px) } } /* below the body switch */
 #selection strong { font-size: 14px }
 #selection p { color: var(--muted) }
 #selection p:empty { display: none }

@@ -13,14 +13,14 @@ import { clips } from '/src/clips/index.js'
 import { exercises } from '/src/exercises.js'
 import fits from '/@id/__x00__virtual:exercise-fits'
 const model = await loadModel(), {renderer,scene,camera} = studio(document.querySelector('canvas'))
-model.setFits(new Map(Object.entries(clips).map(([id,clip]) => [clip,fits[id].legsStill])))
+model.setFits(new Map(Object.entries(clips).map(([id,clip]) => [clip,fits.male[id].legsStill])))
 scene.add(model.group); renderer.setSize(360,360,false)
 const out = document.createElement('canvas'); out.width=out.height=180
 const ctx = out.getContext('2d'); ctx.imageSmoothingQuality='high'
 const probe=Object.assign(document.createElement('canvas'),{width:360,height:360}).getContext('2d',{willReadFrequently:true})
 window.ids=Object.keys(exercises)
 window.shot = id => {
-  const clip=clips[id], frame=fits[id].demo
+  const clip=clips[id], frame=fits.male[id].demo
   model.paint('muscular',exercises[id])
   // Show the moment furthest from the starting pose.
   const joints=t=>{model.pose(clip,t);const all=[];model.group.traverse(o=>o.isBone&&all.push(o.getWorldPosition(new T.Vector3())));return all}

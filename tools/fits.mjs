@@ -5,13 +5,13 @@ import { loadModel } from '../src/model.js'
 import { fit } from '../src/fit.js'
 import { clips } from '../src/clips/index.js'
 
-async function exerciseFits() {
+async function exerciseFits(body) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const assets = await Promise.all(['anatomy','shorts'].map(async name => {
+  const assets = await Promise.all((body === 'female' ? ['female'] : ['anatomy','shorts']).map(async name => {
     const bytes = await readFile(new URL('../public/models/'+name+'.glb',import.meta.url))
     return (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')).scene
   }))
-  const model = await loadModel(assets), fits = {}
+  const model = await loadModel(assets,body), fits = {}
   for (const [id,clip] of Object.entries(clips)) {
     const points = model.extent(clip)
     const views = { front:0, side:Math.PI/2, back:Math.PI, demo:clip.view*Math.PI/180 }
@@ -24,4 +24,4 @@ async function exerciseFits() {
   return fits
 }
 
-console.log(JSON.stringify(await exerciseFits(),(key,value) => typeof value === 'number' ? Math.round(value*1e5)/1e5 : value)) // a hundredth of a millimetre
+console.log(JSON.stringify({ male:await exerciseFits('male'), female:await exerciseFits('female') },(key,value) => typeof value === 'number' ? Math.round(value*1e5)/1e5 : value)) // a hundredth of a millimetre

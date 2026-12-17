@@ -51,7 +51,7 @@ export function createViewer(select, viewChanged) {
   }
   let dirty = true
   const point = new T.Vector3()
-  let model, mode, frame, width, height, scale, pending, down, hover
+  let model, body, shot, mode, frame, width, height, scale, pending, down, hover
   let framing, classic = false, animating = false, center = .873, bottomInset = 0
   function project(x,y,z) {
     point.set(x,y,z).project(camera)
@@ -63,7 +63,8 @@ export function createViewer(select, viewChanged) {
     const placed = []
     for (const pin of annotations.children) {
       const id = pin.dataset.id
-      const [x,y,z,dy] = landmarks[id]
+      const [lx,y,z,dy] = landmarks[id]
+      const x = lx*(body === 'female' ? .92 : 1) // her shoulders and torso are narrower
       // Follow the wider arm stance of the muscular rig.
       const out = classic && id === 'brachioradialis' ? .054 : classic && id === 'biceps' ? -.028 : 0
       const [px,py] = project(x+out,y+Math.abs(out)*.2,z)
@@ -144,8 +145,9 @@ export function createViewer(select, viewChanged) {
   function view(name,exercise,clip) {
     camera.zoom = 1
     frame = null
-    if (clip?.keys) {
-      const data = fits[exercise][name]
+    shot = clip?.keys ? [exercise,name] : null
+    if (shot) {
+      const data = fits[body][exercise][name]
       frame = { ...data, target:new T.Vector3(...data.target), position:new T.Vector3(...data.position) }
       center = frame.target.y
       controls.target.copy(frame.target)
@@ -239,11 +241,28 @@ export function createViewer(select, viewChanged) {
   resize()
   view('front')
   return {
-    attach(asset) {
+    // Builds a body's shaders before it appears, so the swap does not stall a frame.
+    prepare: asset => renderer.compileAsync(asset.group,camera,scene).catch(console.error),
+    attach(asset,name) {
+      const first = !model
+      if (model) scene.remove(model.group)
       model = asset
-      asset.setFits(new Map(Object.entries(clips).map(([id,clip]) => [clip,fits[id].legsStill])))
+      body = name
+      asset.setFits(new Map(Object.entries(clips).map(([id,clip]) => [clip,fits[name][id].legsStill])))
       scene.add(asset.group)
       picking.map = asset.palette
+      dirty = true
+      // A body swap keeps the camera direction and zoom; only the fitted target moves.
+      if (shot) {
+        const data = fits[name][shot[0]][shot[1]], target = new T.Vector3(...data.target)
+        camera.position.add(target).sub(controls.target)
+        controls.target.copy(target)
+        frame = { ...data, target, position:new T.Vector3(...data.position) }
+        center = target.y
+        controls.update()
+        resize()
+      }
+      if (!first) return clearHover()
       requestAnimationFrame(() => requestAnimationFrame(() => {
         const warm = createGear(['steel','iron','frame','wood','rope','band','cable'].map(material => ({ kind:'box', size:[.1,.1,.1], material })))
         renderer.compileAsync(warm.group,camera,scene).catch(console.error).finally(() => warm.dispose())

@@ -20,14 +20,14 @@ const $ = selector => document.querySelector(selector)
 const icons = { play:Play, prev:SkipBack, next:SkipForward, repeat:Repeat, more:Ellipsis, search:Search, close:X, down:ChevronDown }
 document.querySelectorAll('[data-icon]').forEach(i => i.replaceWith(createElement(icons[i.dataset.icon])))
 
-const [drawer, stage, play, scrub, results, views, layers, areas] =
-  ['ui-drawer', '#stage', '#play', '#scrub', '#results', '#views', '#layers', '#areas'].map($)
+const [drawer, stage, play, scrub, results, views, layers, areas, bodies] =
+  ['ui-drawer', '#stage', '#play', '#scrub', '#results', '#views', '#layers', '#areas', '#body'].map($)
 const wide = matchMedia('(min-width: 821px), (orientation: landscape) and (max-height: 520px)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const saved = load(), PAGE = 40
 // Opens on the link, else the last body area. A first visit opens the push-up demo.
 let active = idFromHash(location.hash) ?? saved.recent.find(id => exercises[id].area === saved.area) ?? (saved.area ? Object.values(groups[saved.area])[0][0] : 'push_up')
-let viewer, model, selected, area = exercises[active].area, tab = area, muscle = null, gear = saved.gear, recent = saved.recent, limit = PAGE, mode = 'muscular', wanted = mode
+let viewer, model, body = saved.body, wantedBody = body, selected, area = exercises[active].area, tab = area, muscle = null, gear = saved.gear, recent = saved.recent, limit = PAGE, mode = 'muscular', wanted = mode
 let labels = true, loop = true, rate = 1, playing = false, demo = false, progress = 0, previous, frame, ids = []
 
 // Sheet height and snap points depend on the safe-area insets (read from a probe element).
@@ -155,7 +155,7 @@ function chips() {
   areas.firstChild.hidden = !recent.length
   areas.value = muscle ? [] : [tab]
 }
-const areaButton = () => areas.querySelector(`[value=${tab}] button`)
+const areaButton = () => areas.querySelector(`[value="${tab}"] button`)
 areas.replaceChildren(...['Recent', ...Object.keys(groups)].map(name => {
   const chip = document.createElement('ui-toggle')
   chip.setAttribute('value', name)
@@ -172,7 +172,7 @@ areas.addEventListener('valuechange', e => {
   deselect()
   renderList()
 })
-const persist = () => save({ area, gear, recent })
+const persist = () => save({ body, area, gear, recent })
 // select() toggles a selected muscle off, which also drops the filter.
 $('#muscle').onclick = () => { selected = muscle; select(muscle); areaButton().focus() }
 $('#equip').onclick = () => { setGear(''); areaButton().focus() }
@@ -321,7 +321,10 @@ function muscular() {
 }
 async function setMode(layer) {
   wanted = layer
-  try { await model.need(layer) } catch (error) {
+  try {
+    await model.need(layer)
+    await model.need(layer) // the body may have changed meanwhile
+  } catch (error) {
     console.error(error)
     if (wanted !== layer) return
     wanted = layers.value = mode
@@ -334,6 +337,30 @@ async function setMode(layer) {
   seek(progress)
 }
 layers.addEventListener('valuechange', e => setMode(e.detail.value))
+// Each body downloads once, on first use, and stays in memory. The last choice wins; a failed one leaves the current body on screen.
+const models = {}
+const getModel = name => models[name] ??= loadModel(undefined, name).catch(error => { delete models[name]; throw error })
+async function setBody(next) {
+  wantedBody = next
+  try {
+    const target = await getModel(next)
+    await viewer.prepare(target)
+    for (let layer; layer !== mode;) await target.need(layer = mode) // the layer may change while it downloads
+    if (wantedBody !== next || next === body) return
+    model = target
+    body = next
+    viewer.attach(model, body)
+    persist()
+    repaint()
+    seek(progress)
+  } catch (error) {
+    console.error(error)
+    if (wantedBody !== next) return
+    wantedBody = bodies.value = body
+    toast(`The ${next} body failed to load.`, { action: { label: 'Retry', onAction: () => setBody(next) } })
+  }
+}
+bodies.addEventListener('valuechange', e => setBody(e.detail.value))
 $('#more').addEventListener('action', e => {
   const action = { in:() => viewer.zoom(1.25), out:() => viewer.zoom(.8), reset:() => { selected = null; reset() }, copy:copyLink, help:() => { $('#about').open = true } }[e.detail.value]
   action?.()
@@ -417,9 +444,16 @@ async function init() {
     return failed(error, 'Unable to start 3D. Enable WebGL 2 and reload.')
   }
   try {
-    model = await loadModel()
-    viewer.attach(model)
-    layers.disabled = play.disabled = scrub.disabled = false
+    try { model = await getModel(body) } catch (error) {
+      if (body === 'male') throw error // the remembered body is unavailable, so fall back to the default
+      console.error(error)
+      toast(`The ${body} body failed to load.`)
+      wantedBody = body = 'male'
+      model = await getModel(body)
+    }
+    viewer.attach(model, body)
+    layers.disabled = bodies.disabled = play.disabled = scrub.disabled = false
+    bodies.value = body
     $('#prev').disabled = $('#next').disabled = !ids.length
     choose(active, !reduced, 'replace')
     saveOffline()

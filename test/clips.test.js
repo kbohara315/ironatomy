@@ -4,12 +4,15 @@ import { readFileSync } from 'node:fs'
 import { Quaternion, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { clips } from '../src/clips/index.js'
+import { clips as shared } from '../src/clips/index.js'
+import { female } from '../src/clips/female.js'
 import { exercises } from '../src/exercises.js'
 import { createGear } from '../src/props.js'
 import { solve } from '../src/solver.js'
 
-const bytes = readFileSync('public/models/anatomy.glb')
+for (const name of ['anatomy','female']) {
+const clips = Object.fromEntries(Object.entries(shared).map(([id,clip]) => [id,name === 'female' ? female.get(clip) ?? clip : clip]))
+const bytes = readFileSync('public/models/'+name+'.glb')
 const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   .parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
 const rig = {}
@@ -35,7 +38,7 @@ test('every exercise has an animation', () => {
 })
 
 for (const [id,clip] of Object.entries(clips)) if (clip.keys) {
-  test(id+' moves smoothly within reach, above the floor, and loops', () => {
+  test(name+' '+id+' moves smoothly within reach, above the floor, and loops', () => {
     const gear = createGear(clip.props)
     const joints = () => Object.values(rig).map(bone => bone.getWorldPosition(new Vector3()))
     const frames = Math.round(clip.duration*60)
@@ -176,3 +179,5 @@ test('push-ups on the toes keep the legs straight', () => {
     }
   }
 })
+
+}

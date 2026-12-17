@@ -35,7 +35,7 @@ test('recents keep the last 8, newest first, without repeats', () => {
 })
 
 test('storage that is missing, blocked, old or invalid still gives a usable state', () => {
-  const empty = { area: null, gear: '', recent: [] }
+  const empty = { body: 'male', area: null, gear: '', recent: [] }
   store(undefined)
   assert.deepEqual(load(), empty)
   save({ area: 'Legs' }) // must not throw
@@ -50,7 +50,9 @@ test('storage that is missing, blocked, old or invalid still gives a usable stat
   assert.equal(state.gear, '')
   assert.equal(state.recent.length, 8)
   assert.equal(state.recent[0], 'squat')
-  assert.deepEqual(load(store({ getItem: () => '{"area":"Legs","gear":"Barbell","recent":["squat"]}' })), { area: 'Legs', gear: 'Barbell', recent: ['squat'] })
+  assert.deepEqual(load(store({ getItem: () => '{"area":"Legs","gear":"Barbell","recent":["squat"]}' })), { body: 'male', area: 'Legs', gear: 'Barbell', recent: ['squat'] })
+  assert.equal(load(store({ getItem: () => '{"body":"female"}' })).body, 'female')
+  for (const bad of ['"Female"', '{}', '1', 'null']) assert.equal(load(store({ getItem: () => `{"body":${bad}}` })).body, 'male', bad)
 })
 
 test('links only open known exercises', () => {

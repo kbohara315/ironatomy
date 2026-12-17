@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ironatomy · Female model review</title>
+<style>
+  body { margin:0; background:#292b32; color:#fff; font:15px system-ui }
+  canvas { display:block; width:100vw; height:100dvh }
+  label { position:fixed; top:1rem; left:1rem; padding:.6rem .9rem; background:#17191ede; border-radius:.6rem; cursor:pointer }
+  @media (max-width:600px) { canvas { margin-top:60px; height:calc(100dvh - 60px) } }
+  input { vertical-align:middle; accent-color:#ce7250 }
+</style>
+<canvas aria-label="Standing female muscle model"></canvas>
+<label><input type="checkbox"> Compare with male</label>
+<script type="module">
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+  import { loadModel } from '/src/model.js'
+  import { studio } from '/src/studio.js'
+
+  const { renderer, scene, camera } = studio(document.querySelector('canvas'))
+  const [female,male] = await Promise.all([loadModel(undefined,'female'),loadModel()])
+  female.group.scale.setScalar(.945)
+  for (const model of [female,male]) {
+    model.paint('muscular',{upperBody:true})
+    model.pose(null,0)
+    scene.add(model.group)
+  }
+  const compare = document.querySelector('input')
+  const controls = new OrbitControls(camera,renderer.domElement)
+  camera.position.set(0,.835,4)
+  controls.target.set(0,.835,.08)
+  controls.zoomToCursor = true
+  controls.update()
+  controls.saveState()
+  const draw = () => renderer.render(scene,camera)
+  function layout() {
+    const both = compare.checked
+    male.group.visible = both
+    female.group.position.x = both ? -.44 : 0
+    male.group.position.x = .44
+    const { clientWidth, clientHeight } = renderer.domElement
+    const aspect = clientWidth/clientHeight
+    const size = Math.max(both ? .97 : .89,(both ? .93 : .43)/aspect)
+    camera.left = -(camera.right = size*aspect)
+    camera.bottom = -(camera.top = size)
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+    renderer.setSize(clientWidth,clientHeight,false)
+    draw()
+  }
+  controls.addEventListener('change',draw)
+  compare.onchange = () => { controls.reset(); layout() }
+  window.onresize = layout
+  layout()
+</script>
+</html>

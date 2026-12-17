@@ -41,6 +41,9 @@ function restOf(rig) {
       bone.children.forEach(child => child.isBone && walk(child,at[bone.name]))
     }
     walk(rig.root)
+    // Twisting about the wrong line would carry the hand off its target, so follow each body's own radius.
+    const axis = at.hand_l.clone().sub(at.radius_l).normalize()
+    at.pronate = axis.angleTo(PRONATE) < .001 ? PRONATE : axis
     rests.set(rig,at)
   }
   return rests.get(rig)
@@ -128,10 +131,10 @@ function aim(upper, axis, dir, pole, angle) {
   return { limb:align(upper,axis.clone().cross(upper).negate(),dir,pole), bend:spin(axis,angle), angle }
 }
 
-function handAt(goal, forearm) {
+function handAt(goal, forearm, pronate) {
   if (goal.fingers) return align(FINGERS,FACING,goal.fingers,goal.palm)
   if (goal.thumb) return align(THUMB,FINGERS,goal.thumb,FINGERS.clone().applyQuaternion(forearm))
-  return forearm.clone().multiply(spin(PRONATE,goal.twist)).multiply(spin(WRIST,goal.wrist ?? 0))
+  return forearm.clone().multiply(spin(pronate,goal.twist)).multiply(spin(WRIST,goal.wrist ?? 0))
 }
 function solveArm(goal, rest, issues, label) {
   const chest = rest.spine_05
@@ -150,7 +153,7 @@ function solveArm(goal, rest, issues, label) {
       arm = reach(upper,lower,ELBOW,wrist,goal.elbow,i===8 ? issues : null,label+' hand')
     } else arm = aim(upper,ELBOW,goal.dir,goal.elbow,goal.bend)
     forearm = arm.limb.clone().multiply(arm.bend)
-    hand = handAt(goal,forearm)
+    hand = handAt(goal,forearm,rest.pronate)
     const raised = deg(upper.angleTo(upper.clone().applyQuaternion(arm.limb)))
     const next = Math.min(55,.36*Math.max(0,raised-30))
     up += (next-up)*(i ? .7 : 1)
@@ -158,10 +161,10 @@ function solveArm(goal, rest, issues, label) {
   // Split the hand's orientation between forearm rotation and the wrist.
   const local = forearm.clone().invert().multiply(hand)
   let twist = goal.fingers || goal.thumb
-    ? deg(2*Math.atan2(V(local.x,local.y,local.z).dot(PRONATE),local.w)) : goal.twist
+    ? deg(2*Math.atan2(V(local.x,local.y,local.z).dot(rest.pronate),local.w)) : goal.twist
   twist = ((twist+120)%360+360)%360-120
   const turned = T.MathUtils.clamp(twist,-15,175)
-  const radius = spin(PRONATE,turned)
+  const radius = spin(rest.pronate,turned)
   const wrist = radius.clone().invert().multiply(local)
   const bent = deg(2*Math.acos(Math.min(1,Math.abs(wrist.w))))
   if (Math.abs(twist-turned) > 12) issues?.push(`${label} forearm twist ${Math.round(twist)}° is outside -15..175`)

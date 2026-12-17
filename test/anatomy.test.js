@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { muscles, regions, names } from '../src/catalog.js'
 import { exercises, groups, searchScore } from '../src/exercises.js'
-import { createHead } from '../src/model.js'
+import { createHead, loadModel } from '../src/model.js'
 import { solve } from '../src/solver.js'
 import { clips } from '../src/clips/index.js'
 
@@ -57,6 +57,46 @@ for (const model of ['anatomy']) {
     }
   })
 }
+
+test('female anatomy preserves the rig hierarchy, layers, palette, occlusion and fibre coordinates', async () => {
+  const read = async name => {
+    const bytes = readFileSync('public/models/'+name+'.glb')
+    const { scene } = await loader.parseAsync(Uint8Array.from(bytes).buffer,'')
+    return scene.getObjectsByProperty('isSkinnedMesh',true)
+  }
+  const [male,female] = await Promise.all(['anatomy','female'].map(read))
+  const hierarchy = mesh => mesh.skeleton.bones.map(b => [b.name,b.parent.name])
+  for (const mesh of female) {
+    const { skeleton } = mesh
+    skeleton.bones.forEach((bone,i) => {
+      const bind = bone.matrixWorld.clone().multiply(skeleton.boneInverses[i])
+      assert.ok(bind.elements.every((v,j) => Math.abs(v-mesh.matrixWorld.elements[j]) < 1e-6),bone.name)
+    })
+  }
+  for (const layer of male) {
+    const other = female.find(mesh => mesh.material.name === layer.material.name)
+    assert.ok(other,layer.material.name)
+    assert.deepEqual(hierarchy(other),hierarchy(layer))
+    const coordinates = geometry => {
+      const { uv, uv1 } = geometry.attributes
+      return [...new Set(Array.from({ length:uv.count },(_,i) =>
+        [uv.getX(i),uv.getY(i),...(uv1 ? [uv1.getX(i),uv1.getY(i)] : [])].join(',')))].sort()
+    }
+    assert.deepEqual(coordinates(other.geometry),coordinates(layer.geometry))
+  }
+})
+
+test('female model loads with clothing and poses shared clips', async () => {
+  const bytes = readFileSync('public/models/female.glb')
+  const { scene } = await loader.parseAsync(Uint8Array.from(bytes).buffer,'')
+  const clothing = scene.getObjectsByProperty('isSkinnedMesh',true).filter(o => ['top','shorts'].includes(o.material.name))
+  assert.equal(clothing.length,2)
+  const model = await loadModel([scene],'female')
+  model.paint('muscular',{})
+  model.pose(clips.squat,.5)
+  assert.ok(clothing.every(mesh => mesh.visible))
+  assert.ok(model.extent(clips.squat).every(p => Number.isFinite(p.x+p.y+p.z)))
+})
 
 test('the shorts bend with both thighs', async () => {
   const bytes = readFileSync('public/models/shorts.glb')

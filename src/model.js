@@ -5,6 +5,7 @@ import { poseRig } from './motion.js'
 import { solve } from './solver.js'
 import { createGear } from './props.js'
 import { regions } from './catalog.js'
+import { female } from './clips/female.js'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const down = new T.Vector3(0,-1,0)
@@ -26,8 +27,8 @@ export function createHead(palette) {
   return new T.Mesh(geometry, new T.MeshStandardMaterial({ map: palette, roughness: .8 }))
 }
 
-export async function loadModel(assets) {
-  const [main, scene] = assets ?? await Promise.all([load('anatomy'), load('shorts')])
+export async function loadModel(assets, body = 'male') {
+  const [main, scene] = assets ?? (body === 'female' ? [await load('female')] : await Promise.all([load('anatomy'), load('shorts')]))
   const group = new T.Group()
   group.add(main)
   const pixels = new Uint8Array(2048 * 8 * 4)
@@ -49,15 +50,21 @@ export async function loadModel(assets) {
   }
   const bones = bind(main)
   // The shorts carry the bone weights of the muscles beneath them, so they bend with the legs.
-  const cloth = scene.getObjectByProperty('isMesh',true)
-  const shorts = new T.SkinnedMesh(cloth.geometry, new T.MeshStandardMaterial({ vertexColors: true, roughness: .94 }))
-  scene.updateMatrixWorld(true)
-  shorts.bind(layers.sculpt.skeleton, cloth.matrixWorld)
+  const cloth = body === 'female' ? layers.shorts : scene.getObjectByProperty('isMesh',true)
+  const shorts = body === 'female' ? cloth : new T.SkinnedMesh(cloth.geometry, new T.MeshStandardMaterial({ vertexColors: true, roughness: .94 }))
+  if (body === 'female') {
+    shorts.material = new T.MeshStandardMaterial({ vertexColors:true, roughness:.94, side:T.DoubleSide })
+    layers.top.material = shorts.material.clone()
+    head.scale.set(.875,.91,.88)
+  } else {
+    scene.updateMatrixWorld(true)
+    shorts.bind(layers.sculpt.skeleton, cloth.matrixWorld)
+  }
   shorts.frustumCulled = false
   // Reserve the last palette cell for clothing so it cannot select a muscle.
   const { count } = shorts.geometry.attributes.position
   shorts.geometry.setAttribute('uv',new T.BufferAttribute(new Float32Array(count*2).map((_,i) => i%2 ? 0 : 511.5/512),2))
-  group.add(shorts)
+  if (body !== 'female') group.add(shorts)
   let muscular, dressed, legsStill = true
   bones.head.add(head)
   // The sculpt's second UV set follows each muscle from origin to insertion.
@@ -136,7 +143,7 @@ export async function loadModel(assets) {
   let skeletalBones, loading
   function need(mode) {
     if (mode !== 'skeletal' || skeletalBones) return Promise.resolve()
-    return loading ??= load('skeletal').then(scene => {
+    return loading ??= load(body === 'female' ? 'female-skeletal' : 'skeletal').then(scene => {
       skeletalBones = scene.getObjectByProperty('isSkinnedMesh',true).geometry
     }).catch(error => { loading = null; throw error })
   }
@@ -161,8 +168,9 @@ export async function loadModel(assets) {
     muscular = mode === 'muscular'
     layers.sculpt.visible = muscular
     head.visible = !bonesOnly
-    dressed = muscular && !!exercise?.upperBody
-    shorts.visible = dressed && legsStill
+    dressed = body === 'female' ? !bonesOnly : muscular && !!exercise?.upperBody
+    shorts.visible = dressed && (body === 'female' || legsStill)
+    if (body === 'female') layers.top.visible = dressed
     layers.shell.visible = layers.muscles.visible = layers.connective.visible = !bonesOnly
     const colors = {}
     for (const id of exercise?.primary ?? []) colors[id] = bonesOnly ? [252, 54, 30] : [191, 78, 62]
@@ -227,14 +235,23 @@ export async function loadModel(assets) {
     group.add(gear.group)
   }
   function pose(clip, progress) {
+    if (body === 'female') clip = female.get(clip) ?? clip
     equip(clip)
     if (gear) {
-      shorts.visible = dressed && legsStill
+      shorts.visible = dressed && (body === 'female' || legsStill)
       gear.update(bones,solve(bones,clip,progress))
       return
     }
     shorts.visible = dressed
     poseRig(bones, clip, progress, muscular)
+    if (body === 'female') {
+      bones.head.rotation.set(0,0,0)
+      for (const [side,s] of [['l',1],['r',-1]]) {
+        bones['thigh_'+side].rotation.z = .037*s
+        bones['foot_'+side].rotation.z = -.037*s
+        bones['upper_arm_'+side].rotation.z = .17*s
+      }
+    }
   }
   // Points covering the body and equipment through a whole repetition.
   function extent(clip) {

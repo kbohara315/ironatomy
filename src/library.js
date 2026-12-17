@@ -8,8 +8,9 @@ const known = id => typeof id === 'string' && Object.hasOwn(exercises, id)
 export function load() {
   let saved
   try { saved = JSON.parse(localStorage.getItem(KEY)) } catch {}
-  const { area, gear, recent } = saved && typeof saved === 'object' ? saved : {}
+  const { area, gear, recent, body } = saved && typeof saved === 'object' ? saved : {}
   return {
+    body: body === 'female' ? 'female' : 'male',
     area: Object.hasOwn(groups, area) ? area : null,
     gear: equipment.includes(gear) ? gear : '',
     recent: Array.isArray(recent) ? [...new Set(recent.filter(known))].slice(0, MAX_RECENT) : [],
