@@ -27,20 +27,9 @@ export function createHead(palette) {
 }
 
 export async function loadModel(assets) {
-  const [main, shorts] = assets ?? await Promise.all([load('anatomy'), load('shorts')])
+  const [main, scene] = assets ?? await Promise.all([load('anatomy'), load('shorts')])
   const group = new T.Group()
   group.add(main)
-  const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: .94 })
-  shorts.traverse(o => {
-    if (!o.isMesh) return
-    o.material = cloth
-    // Reserve the last palette cell for clothing so it cannot select a muscle.
-    const uv = new T.BufferAttribute(new Float32Array(o.geometry.attributes.position.count * 2),2)
-    for (let i=0; i<uv.count; i++) uv.setX(i,511.5/512)
-    o.geometry.setAttribute('uv',uv)
-  })
-  const standing = shorts.getObjectByName('standing')
-  shorts.getObjectByName('plank').removeFromParent()
   const pixels = new Uint8Array(2048 * 8 * 4)
   const palette = new T.DataTexture(pixels, 2048, 8)
   palette.magFilter = palette.minFilter = T.LinearFilter
@@ -59,8 +48,17 @@ export async function loadModel(assets) {
     return Object.fromEntries(skeleton.bones.map(bone => [bone.name, bone]))
   }
   const bones = bind(main)
-  bones.pelvis.add(shorts)
-  let muscular
+  // The shorts carry the bone weights of the muscles beneath them, so they bend with the legs.
+  const cloth = scene.getObjectByProperty('isMesh',true)
+  const shorts = new T.SkinnedMesh(cloth.geometry, new T.MeshStandardMaterial({ vertexColors: true, roughness: .94 }))
+  scene.updateMatrixWorld(true)
+  shorts.bind(layers.sculpt.skeleton, cloth.matrixWorld)
+  shorts.frustumCulled = false
+  // Reserve the last palette cell for clothing so it cannot select a muscle.
+  const { count } = shorts.geometry.attributes.position
+  shorts.geometry.setAttribute('uv',new T.BufferAttribute(new Float32Array(count*2).map((_,i) => i%2 ? 0 : 511.5/512),2))
+  group.add(shorts)
+  let muscular, dressed, legsStill = true
   bones.head.add(head)
   // The sculpt's second UV set follows each muscle from origin to insertion.
   layers.sculpt.material.roughness = .58
@@ -163,7 +161,8 @@ export async function loadModel(assets) {
     muscular = mode === 'muscular'
     layers.sculpt.visible = muscular
     head.visible = !bonesOnly
-    shorts.visible = muscular && !!exercise?.upperBody
+    dressed = muscular && !!exercise?.upperBody
+    shorts.visible = dressed && legsStill
     layers.shell.visible = layers.muscles.visible = layers.connective.visible = !bonesOnly
     const colors = {}
     for (const id of exercise?.primary ?? []) colors[id] = bonesOnly ? [252, 54, 30] : [191, 78, 62]
@@ -198,7 +197,7 @@ export async function loadModel(assets) {
     return visibilityChanged
   }
 
-  let gear, geared, legsStill, fitData
+  let gear, geared, fitData
   const cache = new Map()
   // Build the equipment once per clip. The fitted shorts only suit straight, still legs.
   function equip(clip) {
@@ -230,11 +229,11 @@ export async function loadModel(assets) {
   function pose(clip, progress) {
     equip(clip)
     if (gear) {
-      standing.visible = legsStill
+      shorts.visible = dressed && legsStill
       gear.update(bones,solve(bones,clip,progress))
       return
     }
-    standing.visible = true
+    shorts.visible = dressed
     poseRig(bones, clip, progress, muscular)
   }
   // Points covering the body and equipment through a whole repetition.

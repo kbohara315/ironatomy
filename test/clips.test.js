@@ -105,3 +105,16 @@ test('equipment shares geometry until its last user is disposed', () => {
   b.dispose()
   assert.equal(disposed,1)
 })
+
+test('push-ups on the toes keep the legs straight', () => {
+  for (const id of ['push_up','incline_push_up','wide_push_up','decline_push_up','archer_push_up','clap_push_up','suspension_push_up']) {
+    for (let i=0; i<=48; i++) {
+      solve(rig,clips[id],i/48)
+      for (const side of ['l','r']) {
+        const [hip,knee,ankle] = ['thigh_','shin_','foot_'].map(name => rig[name+side].getWorldPosition(new Vector3()))
+        const bend = knee.clone().sub(hip).angleTo(ankle.sub(knee))*180/Math.PI
+        assert.ok(bend < 13,`${id} knee bends ${bend.toFixed()}° at ${(i/48).toFixed(2)}`)
+      }
+    }
+  }
+})

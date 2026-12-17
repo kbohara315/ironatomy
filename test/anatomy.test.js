@@ -58,10 +58,24 @@ for (const model of ['anatomy']) {
   })
 }
 
-test('both garment fits are available', async () => {
+test('the shorts bend with both thighs', async () => {
   const bytes = readFileSync('public/models/shorts.glb')
   const { scene } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
-  for (const fit of ['standing','plank']) assert.ok(scene.getObjectByName(fit).getObjectByProperty('isMesh',true).geometry.attributes.color)
+  const { position, color, skinIndex, skinWeight } = scene.getObjectByProperty('isMesh',true).geometry.attributes
+  assert.ok(position.count && color)
+  const joints = new Set()
+  for (let i=0; i<position.count; i++) {
+    let sum = 0
+    for (let j=0; j<4; j++) {
+      sum += skinWeight.getComponent(i,j)
+      if (skinWeight.getComponent(i,j) > .5) joints.add(skinIndex.getComponent(i,j))
+    }
+    assert.ok(Math.abs(sum-1) < 1e-4,'weights of vertex '+i)
+  }
+  const body = readFileSync('public/models/anatomy.glb')
+  const anatomy = await loader.parseAsync(body.buffer.slice(body.byteOffset,body.byteOffset+body.length),'')
+  const names = anatomy.scene.getObjectByProperty('isSkinnedMesh',true).skeleton.bones.map(bone => bone.name)
+  for (const name of ['pelvis','thigh_l','thigh_r']) assert.ok(joints.has(names.indexOf(name)),name)
 })
 
 test('the oval is taller than it is wide and picks as Head across its surface', () => {

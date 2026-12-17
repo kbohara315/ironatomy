@@ -5,10 +5,13 @@ const INCL = { kind:'bench', pos:[0,0,-.1], length:.95, seat:.3, incline:30 }
 const INCL_POSE = { hips:[0,.53,.03], torso:[-60,0,0], legs:{ foot:[.2,0,.4], knee:[.25,1,.4] } }
 const DIP_LOW = { hips:[0,.92,-.06], torso:[28,0,0], neck:[-14,0,0] }
 // A rigid plank from the ankles to the shoulders, pivoting on the toes at the given angle above the floor.
-const inclinePlank = angle => {
-  const a = angle*Math.PI/180
-  return { hips:[0,.127+.812*Math.sin(a),-.856+.812*Math.cos(a)], torso:[90-angle,0,0] }
+// A straight leg measures .822; `aside` shifts the hips sideways and `rise` lifts the toes.
+const inclinePlank = (angle,aside=0,rise=0) => {
+  const a = angle*Math.PI/180, leg = Math.sqrt(.821**2-aside**2)
+  return { hips:[aside,rise+.127+leg*Math.sin(a),-.856+leg*Math.cos(a)], torso:[90-angle,0,0] }
 }
+// Pass through the middle of the arc, so the legs stay straight on the way down and up.
+const plankPress = (half,low) => [[0,{}],[.255,half,'in'],[.51,low,'out'],[.57,low],[.785,half,'in'],[1,{},'out']]
 const inclineDown = [38.2,35.6,29.6,23.5,20.9]
 const SEATED = { hips:[0,.535,0], legs:{ foot:[.17,0,.5], knee:[.1,.5,1] } }
 
@@ -24,11 +27,14 @@ const cables = height => [1,-1].flatMap(side => {
 })
 const toes = { foot:[.1,0,-.95], knee:[0,-1,.4], heel:60 }
 const palms = { hand:[.23,.035,.32], elbow:[.55,.4,-1], fingers:[0,0,1], palm:[0,-1,0], grip:0 }
-const archer = side => ({
-  hips:[side*.097,.16,-.052], torso:[87,side*8.5,0],
-  armL:{ elbow:[1,.5,side > 0 ? -1 : -.25] },
-  armR:{ elbow:[-1,.5,side < 0 ? -1 : -.25] },
-})
+// The hips shift level toward one hand and the spine bends after them. `low` runs from 0 at the top to 1 at the bottom.
+const archer = (side,low=1) => {
+  return {
+    ...inclinePlank(14.5-12.2*low,side*.097*low), spine:[0,side*15*low,0],
+    armL:{ elbow:[1,.5,-.6+low*(side > 0 ? -.4 : .35)] },
+    armR:{ elbow:[-1,.5,-.6+low*(side < 0 ? -.4 : .35)] },
+  }
+}
 
 // Pec deck with the arms swung a degrees forward from straight out; each pad rides on the front of its forearm.
 const deck = angle => {
@@ -38,8 +44,6 @@ const deck = angle => {
 }
 
 export default {
-  // Legs stay locked straight, and the upper arms stop level with the back.
-  // Legs stay locked straight, and the upper arms stop level with the back.
   // Legs stay locked straight, and the upper arms stop level with the back.
   push_up: {
     duration:3, view:66, props:[],
@@ -283,15 +287,15 @@ export default {
   wide_push_up: {
     duration:3, view:48, props:[],
     base:{ ...inclinePlank(16.5), legs:toes, arms:{ ...palms, hand:[.39,.035,.4], elbow:[1,.4,-1], fingers:[.4,0,1] } },
-    keys:lower(inclinePlank(2)),
+    keys:plankPress(inclinePlank(9.25),inclinePlank(2)),
   },
   decline_push_up: {
     duration:3.2, view:68, props:[{ ...BENCH, pos:[.38,0,-.85], rot:[0,90,0] }],
     base:{
-      hips:[0,.55,-.044], torso:[90,0,0], legs:{ ...toes, foot:[.1,.42,-.95] },
+      ...inclinePlank(0,0,.42), legs:{ ...toes, foot:[.1,.42,-.95] },
       arms:{ ...palms, hand:[.22,.035,.45] },
     },
-    keys:lower({ hips:[0,.32,-.08], torso:[106,0,0], neck:[-12,0,0] }),
+    keys:plankPress({ ...inclinePlank(-8,0,.42), neck:[-6,0,0] },{ ...inclinePlank(-16,0,.42), neck:[-12,0,0] }),
   },
   archer_push_up: {
     duration:5.8, view:32, props:[],
@@ -299,14 +303,15 @@ export default {
       ...inclinePlank(14.5), legs:toes,
       arms:{ ...palms, hand:[.485,.035,.37], fingers:[.55,0,.84], elbow:[1,.5,-.6] },
     },
-    keys:[[0,{}],[.24,archer(1)],[.28,archer(1)],[.5,{}],[.74,archer(-1)],[.78,archer(-1)],[1,{}]],
+    keys:[[0,{}],...[1,-1].flatMap((side,i) => [[.12,archer(side,.5),'in'],[.24,archer(side),'out'],[.28,archer(side)],[.39,archer(side,.5),'in'],[.5,{},'out']]
+      .map(([time,...key]) => [time+i/2,...key]))],
   },
   clap_push_up: {
     duration:2.4, view:42, props:[],
-    base:{ ...inclinePlank(18), legs:toes, arms:palms },
+    base:{ ...inclinePlank(18), legs:toes, arms:{ ...palms, hand:[.23,.035,.33] } },
     keys:[
-      [0,{}],[.38,inclinePlank(2)],[.53,inclinePlank(18),'in'],
-      [.62,{ ...inclinePlank(28), arms:{ hand:[.028,.27,.37], fingers:[0,0,1], palm:[-1,0,0] } },'out'],
+      [0,{}],[.19,inclinePlank(10),'in'],[.38,inclinePlank(2),'out'],[.486,inclinePlank(10),'in'],[.53,inclinePlank(18),'linear'],
+      [.62,{ ...inclinePlank(28), arms:{ hand:[.028,.27,.38], fingers:[0,0,1], palm:[-1,0,0] } },'out'],
       [.71,inclinePlank(18),'in'],[.82,inclinePlank(12),'out'],[1,{}],
     ],
   },
@@ -317,6 +322,6 @@ export default {
       { kind:'bar', at, length:.17, r:.016 },
     ]),
     base:{ ...inclinePlank(35.5), legs:toes, arms:{ hand:[.18,.35,.39], elbow:[.65,.4,-1], thumb:[0,0,1] } },
-    keys:lower({ ...inclinePlank(15), arms:{ hand:[.34,.37,.32] } }),
+    keys:plankPress({ ...inclinePlank(25), arms:{ hand:[.26,.36,.355] } },{ ...inclinePlank(15), arms:{ hand:[.34,.37,.32] } }),
   },
 }
