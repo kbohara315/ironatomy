@@ -72,6 +72,64 @@ const elbow = side => {
   return b.clone().sub(a).angleTo(c.sub(b))*180/Math.PI
 }
 const elbows = id => Array.from({ length:41 },(_,i) => { solve(rig,clips[id],i/40); return elbow('l') })
+
+test('planted hands touch the support surface and supine arms stay extended', () => {
+  const parts = {}
+  for (const body of bodies) {
+    const { skinIndex, skinWeight } = body.geometry.attributes
+    for (let i=0; i<skinIndex.count; i++) for (let j=0; j<4; j++) {
+      if (skinWeight.getComponent(i,j) <= .5) continue
+      const name = body.skeleton.bones[skinIndex.getComponent(i,j)].name
+      if (!/^(hand|forearm|index|middle|ring|little|thumb)_/.test(name)) continue
+      const part = name.startsWith('hand_') ? 'palm' : name.startsWith('forearm_') ? 'forearm' : 'fingers'
+      const key = part+'_'+name.at(-1)
+      parts[key] ??= []
+      parts[key].push([body,i])
+    }
+  }
+  const at = new Vector3()
+  const supine = ['reverse_crunch','leg_raise','flutter_kick','bridge','single_bridge','frog_pump','ball_leg_curl']
+  const both = [...supine,'plank','donkey_kick','fire_hydrant','mountain_climber','diamond','push_up',
+    'incline_push_up','knee_push_up','wide_push_up','decline_push_up','archer_push_up','pike_push_up','handstand_push_up']
+  function check(id,t,sides) {
+    solve(rig,clips[id],t)
+    scene.updateMatrixWorld(true)
+    const surface = id === 'incline_push_up' ? .42 : 0
+    for (const side of sides) {
+      if (supine.includes(id)) assert.ok(elbow(side) < 35, `${id} elbow at ${t}`)
+      for (const part of ['palm','fingers','forearm']) {
+        let low = Infinity
+        for (const [body,i] of parts[part+'_'+side]) {
+          low = Math.min(low,body.getVertexPosition(i,at).applyMatrix4(body.matrixWorld).y - surface)
+        }
+        assert.ok(low > -.012 && (part === 'forearm' || low < .012), `${id} ${side} ${part} is ${low.toFixed(3)} at ${t}`)
+      }
+    }
+  }
+  for (const id of both) for (let i=0; i<=10; i++) check(id,i/10,'lr')
+  for (const id of ['side_plank','clamshell','side_leg_raise']) for (const t of [0,.5]) check(id,t,'l')
+  for (const id of ['bird_dog','shoulder_tap']) {
+    check(id,.2,'r')
+    check(id,.7,'l')
+  }
+  for (const t of [.17,.36,.44,.62]) check('burpee',t,'lr')
+  for (const t of [0,.38,.71]) check('clap_push_up',t,'lr')
+  check('inchworm',.18,'r')
+  check('inchworm',.246,'l')
+})
+
+test('reverse crunch keeps both hands in place during the pelvic curl', () => {
+  const start = {}
+  for (let i=0; i<=20; i++) {
+    solve(rig,clips.reverse_crunch,i/20)
+    for (const side of ['l','r']) {
+      const hand = rig['hand_'+side].getWorldPosition(new Vector3())
+      start[side] ??= hand
+      assert.ok(hand.distanceTo(start[side]) < .002, `${side} hand moves at ${i/20}`)
+    }
+  }
+})
+
 test('presses finish with straight arms and deadlifts keep them straight', () => {
   for (const id of ['bench_press','incline_press','chest_press','close_press','band_press','overhead_press','shoulder_press',
     'machine_shoulder','seated_press','arnold_press','push_press','kettlebell_press','thruster','extension','chin_up','pull_up']) {

@@ -41,7 +41,7 @@ Use the same method in every key of a clip for a given limb.
 **Hand orientation, one of:**
 - `twist`: forearm rotation. 0 = palm up/forward (supinated), 90 = neutral (hammer), 170 = palm down/back (pronated). Optional `wrist` bends the wrist, + toward the palm.
 - `thumb:[x,y,z]`: direction the thumb side of the fist points along the bar. Overhand grip on a bar in front of the body: left thumb points to the midline `[-1,0,0]`. Underhand: `[1,0,0]`. The wrist stays as straight as it can.
-- `fingers:[x,y,z], palm:[x,y,z]`: flat hand. Fingers' direction and the direction the palm faces. Floor: `fingers:[0,0,1], palm:[0,-1,0], grip:0`.
+- `fingers:[x,y,z], palm:[x,y,z]`: flat hand. Fingers' direction and the direction the palm faces. For a hand resting on the floor, use `plantedHand(x,z,elbow)` from `./plantedHand.js`. The optional fourth argument sets the finger direction `[dx,dz]` and the fifth sets the surface height. It accounts for the slight curl of the open fingers.
 
 Other arm fields: `grip` 0 open to 1 fist (default 1), `shrug` degrees of shoulder lift, `protract` degrees of shoulder blade moving forward (negative = squeezed back).
 

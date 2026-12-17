@@ -1,3 +1,5 @@
+import { plantedHand } from './plantedHand.js'
+
 // Supine on the floor: hip joint .11 above the floor, head toward -z, knees bent, feet flat.
 const SUP = { hips:[0,.11,0], torso:[-90,0,0], legs:{ foot:[.1,0,.4], knee:[.1,1,.3] } }
 // Arms crossed over the chest, each fist on the opposite shoulder.
@@ -52,13 +54,13 @@ const longLeg = (angle, x=.025) => {
   const a = angle*Math.PI/180
   return { dir:[x,-Math.cos(a),Math.sin(a)], knee:[0,Math.sin(a),Math.cos(a)], bend:3, ankle:22 }
 }
-const floorArms = { hand:[.24,.04,.03], elbow:[.5,1,-.3], fingers:[0,0,1], palm:[0,-1,0], grip:0 }
+const floorArms = plantedHand(.24,.04,[.5,0,-1],[.14,1])
 const reach = { dir:[.04,.98,.2], elbow:[1,0,0], bend:4, grip:0, twist:90 }
 const hang = {
   duration:3.6, view:68, props:[{ kind:'pullup', height:2.13, width:1.1, pos:[0,0,0] }],
   base:{ hips:[0,1.04,0], arms:{ hand:[.29,2.13,0], elbow:[.6,0,-1], thumb:[-1,0,0], shrug:8 }, legs:longLeg(5) },
 }
-const handsDown = { hand:[.2,.02,.5], fingers:[0,0,1], palm:[0,-1,0], elbow:[.4,0,-1], grip:0 }
+const handsDown = plantedHand(.2,.59,[.4,0,-1])
 const bird = side => ({
   [side>0?'armL':'armR']:{ hand:[side*.18,.6,1.07], fingers:[0,0,1], elbow:[side,0,-.3] },
   [side>0?'legR':'legL']:{ dir:[0,0,-1], knee:[0,-1,0], bend:3, ankle:40 },
@@ -94,12 +96,12 @@ export default {
     duration: 3.6, view: 80, props: [],
     base: {
       hips:[0,.11,0], torso:[-90,0,0],
-      arms: { hand:[.2,.04,-.15], elbow:[.3,1,0], fingers:[0,0,1], palm:[0,-1,0], grip:0 },
+      arms: floorArms,
       legs: { in:'hips', dir:[.08,0,1], bend:90, knee:[0,1,0] },
     },
     keys: [[0,{}],
-      [.45,{ hips:[0,.26,.0], torso:[-126,0,0], spine:[38,0,0], legs:{ dir:[.08,.5,.85], bend:105 } }],
-      [.52,{ hips:[0,.26,.0], torso:[-126,0,0], spine:[38,0,0], legs:{ dir:[.08,.5,.85], bend:105 } }],
+      [.45,{ hips:[0,.26,-.025], torso:[-126,0,0], spine:[38,0,0], legs:{ dir:[.08,.5,.85], bend:105 } }],
+      [.52,{ hips:[0,.26,-.025], torso:[-126,0,0], spine:[38,0,0], legs:{ dir:[.08,.5,.85], bend:105 } }],
       [1,{}]],
   },
   bicycle: {
@@ -129,23 +131,23 @@ export default {
   plank: {
     duration: 8.4, view: 70, props: [],
     base: {
-      torso:[83,0,0], neck:[-12,0,0],
-      arms: { hand:[.12,.04,.76], elbow:[.2,-.5,-.8], fingers:[0,0,1], palm:[0,-1,0], grip:0 },
+      torso:[86.5,0,0], neck:[-12,0,0],
+      arms: plantedHand(.15,.76,[.2,-.5,-.8]),
     },
     keys: [
-      [0, { hips:[0,.30,-.05], torso:[85,0,0], legs:KNEE_PLANK }],
+      [0, { hips:[0,.30,-.05], torso:[88.5,0,0], legs:KNEE_PLANK }],
       [.2, { hips:[0,.275,-.05], legs:TOE_PLANK }],
-      [.35, { hips:[0,.282,-.05], torso:[84,0,0], legs:TOE_PLANK }],
+      [.35, { hips:[0,.282,-.05], torso:[87.5,0,0], legs:TOE_PLANK }],
       [.5, { hips:[0,.275,-.05], legs:TOE_PLANK }],
-      [.65, { hips:[0,.282,-.05], torso:[84,0,0], legs:TOE_PLANK }],
+      [.65, { hips:[0,.282,-.05], torso:[87.5,0,0], legs:TOE_PLANK }],
       [.8, { hips:[0,.275,-.05], legs:TOE_PLANK }],
-      [1, { hips:[0,.30,-.05], torso:[85,0,0], legs:KNEE_PLANK }],
+      [1, { hips:[0,.30,-.05], torso:[88.5,0,0], legs:KNEE_PLANK }],
     ],
   },
   side_plank: {
     duration: 8.4, view: 15, props: [],
     base: {
-      armL: { hand:[.45,.04,.33], elbow:[0,-1,-.4], fingers:[0,0,1], palm:[0,-1,0], grip:0 },
+      armL: plantedHand(.49,.29,[0,-1,-.4]),
       armR: { hand:[.5,1.1,.0], elbow:[0,0,1], twist:90, grip:.3 },
     },
     keys: [
@@ -304,12 +306,12 @@ export default {
   },
   bird_dog: {
     duration:6.2, view:123, props:[],
-    base:{ hips:[0,.485,0], torso:[85,0,0], arms:handsDown, legs:{ in:'world', dir:[0,-1,0], knee:[0,0,1], bend:92, ankle:60 } },
+    base:{ hips:[0,.485,0], torso:[86,0,0], arms:handsDown, legs:{ in:'world', dir:[0,-1,0], knee:[0,0,1], bend:92, ankle:60 } },
     keys:alternate(bird(1),bird(-1)),
   },
   shoulder_tap: {
     duration:4, view:37, props:[],
-    base:{ hips:[0,.39,0], torso:[73,0,0], arms:handsDown, legs:{ foot:[.24,.005,-.891], heel:78, knee:[0,-1,.3] } },
+    base:{ hips:[0,.39,0], torso:[75.5,0,0], arms:handsDown, legs:{ foot:[.24,.005,-.891], heel:78, knee:[0,-1,.3] } },
     keys:alternate({ armL:{ ...CROSS.armL, hand:[-.075,1.41,.225], fingers:[-1,0,0], palm:[0,0,-1], grip:0 } },{ armR:{ ...CROSS.armR, hand:[.075,1.41,.225], fingers:[1,0,0], palm:[0,0,-1], grip:0 } }),
   },
   side_bend: {

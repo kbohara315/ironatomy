@@ -1,3 +1,5 @@
+import { plantedHand } from './plantedHand.js'
+
 // Standing curl family: upper arms hang still just clear of the hips, forearms fold forward (elbow hint points back).
 const stand = { hips: [0, .884, .079], legs: { foot: [.13, 0, .078], knee: [.2, 0, 1], toeOut: 8 } };
 const curl = (twist, bend, dir = [.22, -1, .06]) => ({ arms: { dir, bend, elbow: [0, 0, -1], twist } });
@@ -127,8 +129,8 @@ export default {
     duration: 3.4, view: 60,
     props: [],
     base: {
-      ...plank(18), neck: [8, 0, 0],
-      arms: { hand: [.07, .035, .05], elbow: [1, 2, -.3], fingers: [-1.5, 0, 1], palm: [-.5, -1, 0], grip: 0 },
+      ...plank(15.8), neck: [8, 0, 0],
+      arms: plantedHand(.09, .075, [.6, .3, -1], [-.68, 1]),
       legs: { foot: [.08, .02, -1.36], knee: [0, -1, 0], heel: 60 },
     },
     keys: [[0, {}], [.5, { ...plank(4) }], [.58, { ...plank(4) }], [1, {}]],

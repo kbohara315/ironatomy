@@ -1,3 +1,5 @@
+import { plantedHand } from './plantedHand.js'
+
 // Barbell hinge hold: bar through both fists, thumbs toward the midline (overhand), arms hanging straight.
 const bell = (y, z, w = .28, elbow = [1, -.2, -1]) => ({ arms: { hand: [w, y, z], elbow, thumb: [-1, 0, 0] } });
 // Deadlift: the arms hang straight from the shoulders, so the lift carries the bar.
@@ -22,7 +24,7 @@ const rdlMid = { hips: [0, .84, -.1], torso: [32, 0, 0], neck: [-15, 0, 0], ...b
 
 // Floor bridge: shoulder blades and head stay down at z -.4 while the pelvis rises about the shoulders.
 const lie = { hips: [0, .11, .1], torso: [-90, 0, 0], neck: [0, 0, 0],
-  arms: { hand: [.26, .04, .12], elbow: [.3, .5, 0], fingers: [0, 0, 1], palm: [0, -1, 0], grip: 0 } };
+  arms: plantedHand(.26, .14, [1, -.36, 0], [.14, 1]) };
 const up = { hips: [0, .31, .057], torso: [-114, 0, 0], neck: [24, 0, 0] };
 const bridgeKeys = pose => [[0, {}], [.4, pose, 'out'], [.55, pose], [.95, {}, 'smooth'], [1, {}]];
 
@@ -50,14 +52,14 @@ const swHang = { hips: [0, .8, -.03], torso: [18, 0, 0], neck: [-12, 0, 0], legs
 const swTop = { hips: [0, .87, .1], torso: [-4, 0, 0], neck: [-3, 0, 0], legs: swStance, ...swArm([-.01, .02, .98], -91) };
 
 const allFours = {
-  hips:[0,.475,0], torso:[82,0,0],
-  arms:{ hand:[.2,.032,.54], elbow:[.45,0,-1], fingers:[0,0,1], palm:[0,-1,0], grip:0 },
+  hips:[0,.475,0], torso:[85,0,0],
+  arms:plantedHand(.2,.59,[.45,0,-1]),
   legs:{ in:'world', dir:[.08,-1,0], bend:97, knee:[0,0,1], ankle:43 },
 };
 const sideLying = {
   hips:[0,.185,0], torso:[0,0,-90], spine:[0,6,0],
   armR:{ dir:[-.05,1,.2], elbow:[0,0,-1], bend:14, twist:110, grip:0 },
-  armL:{ hand:[-.41,.025,.31], elbow:[0,1,.2], fingers:[-.5,0,1], palm:[0,-1,0], grip:0 },
+  armL:plantedHand(-.41,.31,[1,.3,0],[-.4,1]),
 };
 const cuff = { in:'shinL', pos:[.07,.115,.074] };
 const ropePull = (y,z) => ({ arms:{ hand:[.05,y,z], thumb:[0,0,1], elbow:[.4,0,-1] },

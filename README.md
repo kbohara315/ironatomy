@@ -4,6 +4,10 @@ A static Three.js anatomy and exercise viewer. Run `npm ci` and `npm run dev` wi
 
 The browser needs WebGL 2. All meshes, exercise tracks, thumbnails and fonts are local. The viewer renders on demand while idle.
 
+## Making videos
+
+Start with the [video production guide](video/README.md). It includes the topic brief, script and storyboard review, and the editable crunch comparison.
+
 ## Using the app
 
 The exercise sheet is always open and the first exercise plays at once. On a phone, drag the handle to switch between a low, half and full sheet. On a wide screen or a landscape phone it is a side panel.

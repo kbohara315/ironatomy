@@ -1,0 +1,1 @@
+For requests to plan, create or revise an Ironatomy video, follow [the video guide](video/README.md). A topic alone starts a script and storyboard for review. Wait for the creator's approval of both before production or rendering. Add interactive elements only when requested. Keep unrelated viewer work independent of this workflow.

@@ -1,3 +1,5 @@
+import { plantedHand } from './plantedHand.js'
+
 const deg = Math.PI/180
 const hold = (t0, t1, pose) => [[t0, pose], [t1, pose]]
 
@@ -345,7 +347,7 @@ export default {
   },
   ball_leg_curl: {
     duration:3.8, view:117, props:[{ kind:'ball', id:'ball', r:.28 }],
-    base:{ neck:[35,0,0], arms:{ hand:[.46,.04,-.02], elbow:[.3,1,-.5], fingers:[0,0,1], palm:[0,-1,0], grip:0 } },
+    base:{ neck:[35,0,0], arms:plantedHand(.46,-.027,[1,-.32,-.5],[.7,1]) },
     keys:pressKeys(curlBall(.49,-.095,-131,.56,.29,-40),curlBall(.32,0,-113,.6,.83,-112)),
   },
   single_rdl: {

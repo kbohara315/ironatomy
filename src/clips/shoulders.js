@@ -1,3 +1,5 @@
+import { plantedHand } from './plantedHand.js'
+
 const stand = { foot:[.12,0,.078], knee:[.15,0,1] }
 
 const weights = [{ kind:'dumbbell', at:'handL' },{ kind:'dumbbell', at:'handR' }]
@@ -138,7 +140,7 @@ export default {
     duration: 3.6, view: 75,
     base: {
       hips:[0,.85,0], torso:[140,0,0],
-      arms: { hand:[.2,.03,.71], fingers:[0,0,1], palm:[0,-1,0], grip:0, elbow:[.5,.3,-1] },
+      arms: plantedHand(.2,.71,[.5,.3,-1]),
       legs: { foot:[.1,0,-.44], knee:[.1,.3,1], heel:40 },
     },
     keys: [
@@ -206,8 +208,8 @@ export default {
     duration:3.6, view:122,
     props:[{ kind:'box', pos:[0,1,.37], size:[.85,2,.05], material:'frame' }],
     base:{
-      hips:[0,1.083,.135], torso:[188,0,0],
-      arms:{ hand:[.24,.035,.04], fingers:[-.15,0,-1], palm:[0,-1,0], grip:0, elbow:[.15,.25,1] },
+      hips:[0,1.058,.135], torso:[188,0,0],
+      arms:plantedHand(.24,.01,[-.05,.25,1],[-.15,-1]),
       legs:{ dir:[0,-1,-.028], bend:1, knee:[0,0,1], ankle:25 },
     },
     keys:[[0,{}],[.51,{ hips:[0,.835,.135], torso:[196,0,0], legs:{ dir:[0,-1,.113] } }],
