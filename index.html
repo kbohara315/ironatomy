@@ -7,6 +7,9 @@
   <link rel="icon" href="/mark.svg">
   <title>Ironatomy — Interactive muscle atlas</title>
   <link rel="stylesheet" href="/src/style.css">
+  <!-- The default body starts downloading now, not after the script has run. -->
+  <link rel="preload" href="/models/anatomy.glb" as="fetch" fetchpriority="low" crossorigin>
+  <link rel="preload" href="/models/shorts.glb" as="fetch" fetchpriority="low" crossorigin>
 </head>
 <body>
   <main id="stage">
