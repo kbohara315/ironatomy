@@ -21,10 +21,10 @@ const back = {
 }
 const front = {
   duration: 3.6, view: 50,
-  props: [...rackProps, { kind:'barbell', in:'chest', pos:[0,1.41,.15] }],
+  props: [...rackProps, { kind:'barbell', in:'chest', pos:[0,1.41,.162] }],
   base: {
     // Clean grip: elbows high and forward, the bar resting on the front deltoids against open fingers.
-    arms: { in:'chest', hand:[.23,1.435,.165], elbow:[.1,-.45,1], fingers:[.25,.3,-1], palm:[0,1,.3], grip:.55 },
+    arms: { in:'chest', hand:[.23,1.435,.177], elbow:[.1,-.45,1], fingers:[.25,.3,-1], palm:[0,1,.3], grip:.55 },
     legs: { foot:[.2,0,.19], knee:[.4,0,1], toeOut:12 },
     hips: [0,.884,.2],
   },
@@ -353,7 +353,7 @@ export default {
   single_rdl: {
     duration:3.8, view:124, props:[{ kind:'kettlebell', at:'handR', r:.079 }],
     base:{ hips:[.065,.88,.08], legL:{ foot:[.15,0,.08], knee:[.12,0,1] },
-      legR:{ dir:[-.09,-1,-.14], knee:[0,0,1], bend:12 },
+      legR:{ dir:[-.09,-1,-.14], knee:[0,0,1], bend:24 },
       armR:{ in:'world', dir:[.1,-1,.32], bend:4, elbow:[0,0,-1], thumb:[1,0,0] },
       armL:{ dir:[.6,-1,0], elbow:[0,0,-1], bend:6, grip:0 } },
     keys:squatRep({ ...down([.12,.82,-.13],71,-6), armR:{ dir:[.1,-1,-.12] }, armL:{ dir:[1,-.1,0] } }),

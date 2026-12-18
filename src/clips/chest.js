@@ -14,7 +14,7 @@ const inclinePlank = (angle,aside=0,rise=0) => {
 }
 // Pass through the middle of the arc, so the legs stay straight on the way down and up.
 const plankPress = (half,low) => [[0,{}],[.255,half,'in'],[.51,low,'out'],[.57,low],[.785,half,'in'],[1,{},'out']]
-const inclineDown = [36.5,35.6,29.6,23.5,20.9]
+const inclineDown = [36.5,35.6,29.6,26.1,24.5]
 const SEATED = { hips:[0,.535,0], legs:{ foot:[.17,0,.5], knee:[.1,.5,1] } }
 
 const lower = pose => [[0,{}],[.51,pose],[.57,pose],[1,{}]]
@@ -60,7 +60,7 @@ export default {
     duration: 3, view: 70,
     props: [{ kind:'bench', pos:[0,0,-.1], length:.95, seat:.3 }, { kind:'rack', pos:[0,0,-.95], hook:1.02, height:1.2 }, { kind:'barbell', at:'hands' }],
     base: {
-      ...SUPINE,
+      ...SUPINE, hips:[0,.535,.02],
       arms: { hand:[.3,1.06,-.5], elbow:[.8,-1,.35], thumb:[-1,0,0], protract:-8 },
     },
     keys: [[0,{}], [.45,{ arms:{ hand:[.3,.721,-.36] } }], [.52,{ arms:{ hand:[.3,.721,-.36] } }], [1,{}]],
@@ -117,7 +117,7 @@ export default {
   chest_press: {
     duration: 3.4, view: 55,
     props: [
-      { kind:'pad', pos:[0,.39,.06], size:[.42,.1,.42] },
+      { kind:'pad', pos:[0,.37,.06], size:[.42,.1,.42] },
       { kind:'pad', pos:[0,.95,-.155], size:[.38,.85,.08] },
       { kind:'box', pos:[0,.3,-.47], size:[.08,.6,.54], material:'frame' },
       { kind:'box', pos:[0,.02,-.2], size:[.5,.04,1.1], material:'frame' },
@@ -166,7 +166,7 @@ export default {
   pec_deck: {
     duration: 3.6, view: 55,
     props: [
-      { kind:'pad', pos:[0,.39,.06], size:[.42,.1,.42] },
+      { kind:'pad', pos:[0,.37,.06], size:[.42,.1,.42] },
       { kind:'pad', pos:[0,.95,-.155], size:[.38,.85,.08] },
       { kind:'box', pos:[0,.3,-.47], size:[.08,.6,.54], material:'frame' },
       { kind:'tube', path:[[0,.02,-.3],[0,1.82,-.3],[0,1.82,-.01]], r:.03 }, { kind:'tube', path:[[.17,1.82,-.01],[-.17,1.82,-.01]], r:.03 },
@@ -187,7 +187,7 @@ export default {
     },
     keys: [
       ...inclineDown.map((angle,i) => [i*.125,inclinePlank(i === 0 ? 37.08 : angle),'linear']),
-      [.56,inclinePlank(20.9)],
+      [.56,inclinePlank(24.5)],
       ...inclineDown.slice(0,-1).reverse().map((angle,i) => [.67+i*.11,inclinePlank(i === 3 ? 37.08 : angle),'linear']),
     ],
   },
@@ -224,11 +224,11 @@ export default {
       { kind:'barbell', at:'hands' },
     ],
     base:{
-      hips:[0,.68,0], torso:[-102,0,0], neck:[-10,0,0],
+      hips:[0,.706,0], torso:[-102,0,0], neck:[5,0,0],
       legs:{ foot:[.15,.33,.47], knee:[.2,1,.25], pitch:18 },
       arms:{ hand:[.3,1.09,-.46], elbow:[.8,-1,.45], thumb:[-1,0,0], protract:-8 },
     },
-    keys:lower({ arms:{ hand:[.3,.79,-.28] } }),
+    keys:lower({ arms:{ hand:[.3,.81,-.28] } }),
   },
   incline_smith: {
     duration:3.2, view:62,
@@ -240,14 +240,14 @@ export default {
   single_press: {
     duration:3.2, view:58, props:[BENCH,DB[0]],
     base:{
-      ...SUPINE, armL:{ hand:[.17,1.08,-.48], elbow:[1,-1,.4], thumb:[-1,0,0], protract:-8 },
+      ...SUPINE, hips:[0,.535,.02], armL:{ hand:[.17,1.08,-.48], elbow:[1,-1,.4], thumb:[-1,0,0], protract:-8 },
       armR:{ hand:[-.32,.44,.04], elbow:[-1,-1,0], grip:0, twist:90 },
     },
     keys:lower({ armL:{ hand:[.36,.72,-.37] } }),
   },
   squeeze_press: {
     duration:3.2, view:48, props:[BENCH,...DB],
-    base:{ ...SUPINE, arms:{ hand:[.056,1.09,-.43], elbow:[.6,-1,1], thumb:[0,0,-1] } },
+    base:{ ...SUPINE, hips:[0,.535,.02], arms:{ hand:[.056,1.09,-.43], elbow:[.6,-1,1], thumb:[0,0,-1] } },
     keys:lower({ arms:{ hand:[.056,.76,-.31] } }),
   },
   cable_press: {

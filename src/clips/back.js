@@ -138,9 +138,9 @@ export default {
     const high = { in:'world', hand:[.2,.66,.06], elbow:[.1,.15,-1], thumb:[0,0,1], protract:-16 };
     return {
       duration: 3.6, view: 120,
-      props: [{ kind:'bench', pos:[-.1,0,-.05], top:.4, length:.8, seat:.8, width:.3 }, { kind:'dumbbell', at:'handL' }],
+      props: [{ kind:'bench', pos:[-.1,0,.05], top:.395, length:.6, seat:.8, width:.3 }, { kind:'dumbbell', at:'handL' }],
       base: { ...pose, armR: brace,
-        legR: { in:'world', dir:[0,-1,.1], bend:90, knee:[0,0,1], ankle:30 },
+        legR: { in:'world', dir:[0,-1,.1], bend:90, knee:[0,0,1], ankle:62 },
         legL: { foot:[.28,0,-.27], knee:[.3,.1,1], toeOut:12 } },
       keys: [[0,{ armL: low }], [.42,{ armL: high },'out'], [.52,{ armL: high }], [1,{ armL: low }]],
     };
@@ -336,8 +336,8 @@ export default {
   superman: {
     duration:3.4, view:118, props:[],
     base:{ hips:[0,0.13,0], torso:[83,0,0], neck:[14,0,0],
-      arms:{ dir:[.18,1,.36], bend:4, elbow:[1,0,0], twist:165, grip:0 },
-      legs:{ dir:[.05,-1,-.02], bend:3, knee:[0,0,1], ankle:45 } },
+      arms:{ dir:[.18,1,.3], bend:4, elbow:[1,0,0], twist:165, grip:0 },
+      legs:{ dir:[.05,-1,-.08], bend:3, knee:[0,0,1], ankle:45 } },
     keys:rep({ spine:[-16,0,0], arms:{ dir:[.18,1,.02] }, legs:{ dir:[.05,-1,-.18] } }),
   },
 };

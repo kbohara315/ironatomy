@@ -19,7 +19,7 @@ const KNEE_PLANK = { foot:[.08,.02,-.89], knee:[0,-1,0], heel:80 }
 
 // Lying on the left side, body along x (head toward +x), chest facing +z. Feet stay planted at the same
 // spot while the pelvis and trunk move, so each leg is solved from its hip joint to the fixed ankle.
-const ANKLE = { L:[-.83,.115], R:[-.82,.22] }
+const ANKLE = { L:[-.83,.13], R:[-.82,.235] }
 function sideLeg(hx, hy, roll, side) {
   const r = roll * Math.PI / 180, s = side === 'L' ? 1 : -1
   const dx = ANKLE[side][0] - (hx + s * .087 * Math.cos(r)), dy = ANKLE[side][1] - (hy - s * .087 * Math.sin(r))
@@ -66,7 +66,7 @@ const bird = side => ({
   [side>0?'legR':'legL']:{ dir:[0,0,-1], knee:[0,-1,0], bend:3, ankle:40 },
 })
 const chop = (turn,y,z) => ({
-  spine:[6,0,turn], arms:{ in:'chest', hand:[.05,y,z], elbow:[.7,-1,-.3], twist:90 },
+  spine:[6,0,turn], arms:{ in:'chest', hand:[.05,y,z], elbow:[.2,-1,-.3], twist:90 },
 })
 // The bar is rigid: its end travels on a sphere around the floor pivot.
 const sweep = side => {
@@ -95,7 +95,7 @@ export default {
   reverse_crunch: {
     duration: 3.6, view: 80, props: [],
     base: {
-      hips:[0,.11,0], torso:[-90,0,0],
+      hips:[0,.118,0], torso:[-90,0,0],
       arms: floorArms,
       legs: { in:'hips', dir:[.08,0,1], bend:90, knee:[0,1,0] },
     },
@@ -106,7 +106,7 @@ export default {
   },
   bicycle: {
     duration: 6, view: 60, props: [],
-    base: { hips:[0,.11,0], torso:[-90,0,0], ...EARS, legs:{ in:'hips', dir:[.08,0,1], bend:90, knee:[0,1,0] } },
+    base: { hips:[0,.118,0], torso:[-90,0,0], neck:[8,0,0], ...EARS, legs:{ in:'hips', dir:[.08,0,1], bend:90, knee:[0,1,0] } },
     keys: [[0,{}],
       [.22,{ spine:[36,0,34], neck:[-6,0,0], legL:TUCK_L, legR:REACH_R }],
       [.5,{ spine:[36,0,0], neck:[-6,0,0] }],
@@ -116,7 +116,7 @@ export default {
   dead_bug: {
     duration: 6.4, view: 60, props: [],
     base: {
-      hips:[0,.11,0], torso:[-90,0,0],
+      hips:[0,.118,0], torso:[-90,0,0],
       arms: { hand:[.17,.66,-.5], elbow:[1,0,0], twist:90, grip:.3 },
       legs: { in:'hips', dir:[.08,0,1], bend:90, knee:[0,1,0] },
     },
@@ -265,7 +265,7 @@ export default {
       { kind:'tube', path:[[0,.02,-.8],[0,.2,-.8],[0,.54,.42],[0,.554,.34],[0,.4,.644],[0,.02,.63]], r:.033 },
       ...[-.8,.63].map(z => ({ kind:'bar', pos:[0,.03,z], length:.55, r:.03 })),
     ],
-    base:{ ...CROSS, hips:[0,.63,0], torso:[-106,0,0], legs:{ foot:[.12,.26,.54], knee:[.05,1,.9], pitch:15 } },
+    base:{ ...CROSS, hips:[0,.642,0], torso:[-106,0,0], legs:{ foot:[.12,.26,.54], knee:[.05,1,.9], pitch:15 } },
     keys:crunchRep({ torso:[-30,0,0], spine:[42,0,0] }),
   },
   v_up: {

@@ -28,7 +28,7 @@ export const female = new Map([
     if (clip.props.some(prop => prop.kind === 'rack')) { hands(0,.02,0)(clip); clip.base.arms.hand[1] -= .02 }
     if (clip.props.some(prop => prop.kind === 'barbell')) for (const [,pose] of clip.keys) if (pose.arms?.hand) pose.arms.hand[1] = clip.props.some(prop => prop.kind === 'smith') ? .676 : .735
   }),
-  ...adjust(['decline_press'],({ base, keys }) => { Object.assign(base,{ torso:[-105,0,0], hips:[0,.69,0], neck:[-5,0,0] }); for (const [,pose] of keys) if (pose.arms?.hand) pose.arms.hand[1] = .764 }),
+  ...adjust(['decline_press'],({ base, keys }) => { Object.assign(base,{ torso:[-103,0,0], hips:[0,.70,0], neck:[5,0,0] }); for (const [,pose] of keys) if (pose.arms?.hand) pose.arms.hand[1] = .78 }),
   ...adjust(['floor_press'],({ base }) => { Object.assign(base,{ torso:[-93,0,0], hips:[0,.12,0], neck:[-5,0,0] }) }),
   // Her back also stood off the incline pad: lean her 2 degrees more than him (see incline_fly).
   ...adjust(['incline_press'],clip => { hands(0,.02,0)(clip); clip.base.torso = [-67,0,0]; clip.base.neck = [4,0,0] }),
@@ -38,6 +38,8 @@ export const female = new Map([
   ...adjust(['skull_crusher','dumbbell_skull'],({ base }) => { Object.assign(base,{ torso:[-95,0,0], hips:[0,.55,.02], neck:[3,0,0] }) }),
   ...adjust(['close_press'],clip => { hands(0,.003,0)(clip); Object.assign(clip.base,{ torso:[-95,0,0], hips:[0,.55,.02], neck:[3,0,0] }); for (const [,pose] of clip.keys) if (pose.hips) pose.hips = [0,.565,.02] }),
   ...adjust(['band_press'],hands(0,0,.03)),
+  // The plate sank 14 mm into her chest at the start: hold it 1.5 cm further out.
+  ...adjust(['svend_press'],({ base }) => { base.arms.hand[2] += .015 }),
   // Her thighs sank 1.8 cm into the box at the bottom: use a 2.5 cm lower box. The zercher bar sank 4 mm into her forearm: move it 1 cm out.
   ...adjust(['box_squat'],({ props }) => { const box = props.at(-1); box.size[1] -= .025; box.pos[1] -= .0125 }),
   ...adjust(['zercher_squat'],({ props }) => { props[0].pos[2] += .01 }),
@@ -49,13 +51,14 @@ export const female = new Map([
   // The lean moves her shoulders back 2 cm, so the fully pressed hands come in by the same amount.
   ...adjust(['chest_press'],clip => {
     hands(0,0,.03)(clip)
+    clip.props[0].pos[1] -= .015 // her pelvis and thighs sank 3-4 cm into the seat
     clip.base.torso = [-3,0,0]
     for (const [,pose] of clip.keys) if (pose.arms?.hand[2] > .5) pose.arms.hand[2] -= .02
   }),
   // Same backrest gap as chest_press: recline her 3 degrees so her upper back rests on the pad.
   // The lean moves her forearms back 2 cm, so the arm pads follow.
-  ...adjust(['pec_deck'],({ base, keys }) => {
-    base.torso = [-3,0,0]
+  ...adjust(['pec_deck'],({ base, keys, props }) => {
+    base.torso = [-3,0,0]; props[0].pos[1] -= .015
     // Her forearms sit about 1 cm further back than his: each pad moves that far along its own normal.
     const gap = .0105
     for (const [,pose] of keys) for (const pad of Object.values(pose.props)) {
@@ -81,7 +84,8 @@ export const female = new Map([
   ...adjust(['power_clean'],({ keys }) => { for (const pose of new Set(keys.filter(([t]) => t < .15 || t > .88).map(key => key[1]))) pose.hips[1] += .035 }),
   ...adjust(['pull_through'],({ base, keys }) => { for (const pose of new Set([base,...keys.map(key => key[1])])) if (pose.props) { pose.props.knot.pos[1] -= .06; pose.props.knot.pos[2] += .21 } }),
   // The dumbbell sat 7 mm in the floor at the bottom: start the pull 1.2 cm higher.
-  ...adjust(['dumbbell_snatch'],({ keys }) => { keys[0][1].armL.hand[1] += .012; for (const [,pose] of keys) if (pose.armL?.hand[1] > 2.01) pose.armL.hand[1] = 2.005 }),
+  // Her shorter arm stayed 60 degrees bent at the floor and on the first pull (his is 35): hold her hips 4 cm (floor) and 3 cm (pull) higher.
+  ...adjust(['dumbbell_snatch'],({ keys }) => { keys[0][1].hips[1] += .04; keys[1][1].hips[1] += .03; keys[0][1].armL.hand[1] += .012; for (const [,pose] of keys) if (pose.armL?.hand[1] > 2.01) pose.armL.hand[1] = 2.005 }),
   // Her thighs sank 2 mm into the seat, and at the open end her inner thighs took 5 mm of each pad: drop the seat 3 mm and move the open pads 6 mm inward.
   ...adjust(['hip_abduction'],({ props }) => { props[0].pos[1] -= .003 }),
   ...adjust(['adduction'],({ props, keys }) => {
@@ -115,7 +119,7 @@ export const female = new Map([
     for (const [,pose] of keys) if (pose.hips && pose.torso?.[0] !== -101) pose.hips = [0,pose.hips[1]+.015,0]
   })),
   // Her pelvis and thighs sank 3 cm into the decline pad: lift the hips.
-  ...adjust(['decline_sit_up'],({ base }) => { base.hips[1] += .03 }),
+  ...adjust(['decline_sit_up'],({ base }) => { base.hips[1] += .018 }),
   ...adjust(['bridge','single_bridge'],clip => {
     hands(0,0,.03)(clip); Object.assign(clip.base,{ torso:[-93,0,0], hips:[0,.12,.1], neck:[-5,0,0] })
     // At the top her upper back stood 4 cm off the floor and her head 2 cm: tip her further back, lower the hips, tuck the neck less.
@@ -131,14 +135,17 @@ export const female = new Map([
     const a = 18.2*Math.PI/180
     Object.assign(base,{ hips:[0,.127+.821*Math.sin(a),-.856+.821*Math.cos(a)], torso:[90-18.2,0,0] })
   }),
+  // Her chest also sank 2-3 cm into the floor at the bottom of the wide and clap push-ups: stop 3.5 degrees above the floor.
   ...adjust(['clap_push_up'],({ base, keys }) => {
     const a = 18.46*Math.PI/180
     for (const pose of [base,keys[4][1],keys[6][1]]) Object.assign(pose,{ hips:[0,.127+.821*Math.sin(a),-.856+.821*Math.cos(a)], torso:[90-18.46,0,0] })
+    Object.assign(keys[2][1],{ hips:[0,.127+.821*Math.sin(.0611),-.856+.821*Math.cos(.0611)], torso:[86.5,0,0] })
   }),
   // Her shorter arms need a higher top plank to match his elbow bend.
-  ...adjust(['wide_push_up'],({ base }) => {
+  ...adjust(['wide_push_up'],({ base, keys }) => {
     const a = 16.4*Math.PI/180
     Object.assign(base,{ hips:[0,.127+.821*Math.sin(a),-.856+.821*Math.cos(a)], torso:[90-16.4,0,0] })
+    Object.assign(keys[2][1],{ hips:[0,.127+.821*Math.sin(.0611),-.856+.821*Math.cos(.0611)], torso:[86.5,0,0] })
   }),
   ...adjust(['archer_push_up'],({ base, keys }) => {
     base.arms.hand[0] = .47
@@ -185,7 +192,8 @@ export const female = new Map([
   ...adjust(['leg_extension'],({ props }) => { props[0].pos[1] -= .039 }),
   ...adjust(['leg_curl'],({ props }) => { props[0].pos[1] -= .036 }),
   ...adjust(['lying_curl'],({ props }) => { props[0].pos[1] -= .018 }),
-  ...adjust(['cable_row','machine_row'],({ base }) => { base.hips[1] += .024 }),
+  // On the machine her thighs still sank 1.1 cm into the seat: drop it 1.2 cm.
+  ...adjust(['cable_row','machine_row'],({ base, props }) => { base.hips[1] += .024; if (props.some(prop => prop.kind === 'tube')) props[0].pos[1] -= .012 }),
   // Her back hovered 2-3 cm over the pad: lower her and the bar with her.
   // Her back sank 2 cm into the reverse-hyper bench: lower the pad.
   ...adjust(['reverse_hyper'],({ props }) => { props[0].top -= .02 }),
@@ -195,10 +203,11 @@ export const female = new Map([
   // Her chest sank 1.9 cm into the pad.
   ...adjust(['seal_row'],({ props }) => { props[0].top -= .03 }),
   // Her fuller chest needs a little more lift to clear the floor.
-  ...adjust(['superman'],({ base }) => { base.torso[0] = 81; base.arms.dir[2] = .5; base.legs.dir[2] = -.05 }),
+  ...adjust(['superman'],({ base }) => { base.torso[0] = 81; base.arms.dir[2] = .44; base.legs.dir[2] = -.08 }),
   // Her thighs and pelvis sank 2-3 cm into the seat: lift her (reverse_pec_deck lowers the pad 2 cm more instead).
   ...adjust(['smith_shoulder','seated_lateral_raise'],({ base, props }) => { base.hips[1] += props.some(prop => prop.kind === 'smith') ? .02 : .027; if (props.some(prop => prop.kind === 'smith')) base.hips[2] += .02 }),
-  ...adjust(['cable_front_raise'],({ props }) => { props[1].path[0][1] = .04 }),
+  // The cable crossed her groin: pull the low pulley 20 cm closer and lower, so it passes under her pelvis.
+  ...adjust(['cable_front_raise'],({ props }) => { props[1].path[0][1] = .04; props[1].path[0][2] = -.3; props[0].pos[2] = -.3 }),
   // Her back and thighs also sank into the incline pad: lift her a little further.
   ...adjust(['y_raise'],({ base }) => { base.hips[1] += .015; base.hips[2] -= .017 }),
   ...adjust(['reverse_pec_deck'],({ props }) => { props[0].pos[1] -= .02; props[2].path[0][1] -= .02 }),
@@ -206,7 +215,7 @@ export const female = new Map([
   ...adjust(['pull_apart'],({ keys }) => { keys[1][1].arms.dir[2] = keys[2][1].arms.dir[2] = .26 }),
   // The plates stay on the floor, so only the upper positions change.
   // Her arms are shorter: plant the hands further out so the support elbows straighten like his.
-  ...adjust(['bird_dog'],({ base }) => { base.hips[1] += .03; base.legs.dir[2] = .18; base.legs.ankle = 62 }),
+  ...adjust(['bird_dog'],({ base }) => { base.hips[1] += .03; base.legs.dir[2] = .05; base.legs.ankle = 62 }),
   // Same for the shoulder tap: raise her hips along the arc about her toes (leg .971 m) so her support elbows straighten.
   ...adjust(['shoulder_tap'],({ base }) => {
     const y = base.hips[1]+.02, dz = Math.sqrt(.971**2-(y-.005)**2)-Math.sqrt(.971**2-(base.hips[1]-.005)**2)
@@ -222,5 +231,6 @@ export const female = new Map([
     }
   }),
   // Her thighs and pelvis sank 3-5 cm into the seat pad: lower the pad 2.5 cm.
-  ...adjust(['rowing_machine'],({ keys }) => { for (const [,pose] of keys) pose.props.seat.pos[1] -= .025 }),
+  // Her toes touched the footplates: move each plate 6 mm back along its normal.
+  ...adjust(['rowing_machine'],({ keys, props }) => { for (const [,pose] of keys) pose.props.seat.pos[1] -= .025; for (const i of [8,10]) { props[i].pos[1] -= .0036; props[i].pos[2] += .0048 } }),
 ])

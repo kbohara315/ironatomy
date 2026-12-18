@@ -48,7 +48,8 @@ const hipMachine = (off, A0, A1) => {
 
 const sides = [1,-1]
 const stance = { foot:[.15,0,.078], knee:[.35,0,1], toeOut:8 }
-const hinge = (y,z,pitch) => ({ hips:[0,y,z], torso:[pitch,0,0], neck:[-pitch*.4,0,0] })
+// Lifts from the floor keep the head in line with the back (neck = -.2 x torso pitch); other hinges look further ahead.
+const hinge = (y,z,pitch,look=.4) => ({ hips:[0,y,z], torso:[pitch,0,0], neck:[-pitch*look,0,0] })
 const pull = (x,y,z,elbow=[.4,0,-1],twist=90) => ({ hand:[x,y,z], elbow, twist })
 const ball = { kind:'ball', id:'ball', r:.135 }
 const toss = (y,z,handY=y,handZ=z) => ({
@@ -287,8 +288,8 @@ export default {
     }
   })(),
   trap_bar_deadlift: (() => {
-    const floor = { ...hinge(.51,-.155,43), arms:pull(.31,.315,.14) }
-    const knees = { ...hinge(.677,-.132,36), arms:pull(.31,.53,.14) }
+    const floor = { ...hinge(.51,-.155,43,.2), arms:pull(.31,.315,.14) }
+    const knees = { ...hinge(.677,-.132,36,.2), arms:pull(.31,.53,.14) }
     return {
       duration:3.5, view:55,
       props:sides.flatMap(s => [
@@ -303,8 +304,8 @@ export default {
   })(),
   power_clean: (() => {
     const bar = (y,z,elbow=[.55,0,-1]) => ({ arms:{ hand:[.28,y,z], elbow, thumb:[-1,0,0] } })
-    const floor = { ...hinge(.46,-.17,52), ...bar(.215,.21) }
-    const knee = { ...hinge(.645,-.15,39), ...bar(.5,.29) }
+    const floor = { ...hinge(.46,-.17,52,.2), ...bar(.215,.21) }
+    const knee = { ...hinge(.645,-.15,39,.2), ...bar(.5,.29) }
     const hang = { ...hinge(.785,-.046,19), ...bar(.725,.216) }
     const rack = { arms:{ in:'chest', hand:[.27,1.435,.165], elbow:[.1,-.12,1], thumb:[-1,0,0] } }
     const high = bar(1.19,.315,[1,-.32,-.15])
@@ -318,7 +319,7 @@ export default {
     }
   })(),
   clean_press: (() => {
-    const start = { ...hinge(.639,-.15,44), arms:pull(.31,.49,.235) }
+    const start = { ...hinge(.639,-.15,44,.2), arms:pull(.31,.49,.235) }
     const tall = { arms:pull(.31,.84,.18) }
     const rack = { arms:pull(.25,1.41,.29,[.7,-1,.4]) }
     const turn = { arms:pull(.33,1.13,.36,[1,-.3,-.65]) }
@@ -330,7 +331,7 @@ export default {
     }
   })(),
   dumbbell_snatch: (() => {
-    const start = { ...hinge(.357,-.115,58), armL:pull(.04,.075,.31,[.8,0,-1],165) }
+    const start = { ...hinge(.357,-.115,58,.2), armL:pull(.04,.075,.31,[.8,0,-1],165) }
     const hip = { ...hinge(.783,-.05,19), armL:pull(.14,.723,.26,[1,0,-.4],165) }
     const high = { armL:pull(.215,1.29,.328,[1,.45,0],163) }
     const lock = { armL:pull(.21,2.025,.09,[1,0,-.3],175) }

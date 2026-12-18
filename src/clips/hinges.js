@@ -6,16 +6,16 @@ const bell = (y, z, w = .28, elbow = [1, -.2, -1]) => ({ arms: { hand: [w, y, z]
 const hung = (x, z, bend = 10) => ({ arms: { in: 'world', dir: [x, -1, z], bend, elbow: [1, -.2, -1], thumb: [-1, 0, 0] } });
 const stance = { foot: [.13, 0, .078], knee: [.2, 0, 1], toeOut: 8 };
 
-const dlMid = { hips: [0, .67, -.244], torso: [56, 0, 0], neck: [-25, 0, 0], ...hung(.5, -.122) };
-const dlLow = { hips: [0, .58, -.3], torso: [70, 0, 0], neck: [-28, 0, 0], ...hung(.465, -.079, 2) };
+const dlMid = { hips: [0, .67, -.244], torso: [56, 0, 0], neck: [-10, 0, 0], ...hung(.5, -.122) };
+const dlLow = { hips: [0, .58, -.3], torso: [70, 0, 0], neck: [-12, 0, 0], ...hung(.465, -.079, 2) };
 
 const sumoStance = { foot: [.38, 0, .078], knee: [.8, 0, 1], toeOut: 34 };
-const sumoLow = { hips: [0, .46, -.26], torso: [50, 0, 0], neck: [-28, 0, 0], ...hung(.167, -.089, 8), legs: sumoStance };
-const sumoMid = { hips: [0, .62, -.22], torso: [40, 0, 0], neck: [-22, 0, 0], ...hung(.197, -.033, 12), legs: sumoStance };
+const sumoLow = { hips: [0, .46, -.26], torso: [50, 0, 0], neck: [-10, 0, 0], ...hung(.167, -.089, 8), legs: sumoStance };
+const sumoMid = { hips: [0, .62, -.22], torso: [40, 0, 0], neck: [-8, 0, 0], ...hung(.197, -.033, 12), legs: sumoStance };
 
 const kbStance = { foot: [.26, 0, .078], knee: [.5, 0, 1], toeOut: 20 };
-const kbLow = { hips: [0, .6, -.34], torso: [62, 0, 0], neck: [-28, 0, 0], ...hung(.014, -.125, 4), legs: kbStance };
-const kbMid = { hips: [0, .66, -.32], torso: [52, 0, 0], neck: [-24, 0, 0], ...hung(.04, -.02, 8), legs: kbStance };
+const kbLow = { hips: [0, .6, -.34], torso: [62, 0, 0], neck: [-12, 0, 0], ...hung(.014, -.125, 4), legs: kbStance };
+const kbMid = { hips: [0, .66, -.32], torso: [52, 0, 0], neck: [-10, 0, 0], ...hung(.04, -.02, 8), legs: kbStance };
 
 // Barbell Romanian deadlift: soft knees, hips travel back, bar slides down the thighs to just below the knees.
 const rdlStance = { foot: [.12, 0, .078], knee: [.15, 0, 1], toeOut: 8 };
@@ -23,7 +23,7 @@ const rdlLow = { hips: [0, .8, -.24], torso: [58, 0, 0], neck: [-10, 0, 0], ...b
 const rdlMid = { hips: [0, .85, -.14], torso: [41, 0, 0], neck: [-8, 0, 0], ...bell(.68, .2, .26), legs: rdlStance };
 
 // Floor bridge: shoulder blades and head stay down at z -.4 while the pelvis rises about the shoulders.
-const lie = { hips: [0, .11, .1], torso: [-90, 0, 0], neck: [-7, 0, 0],
+const lie = { hips: [0, .114, .1], torso: [-90, 0, 0], neck: [-7, 0, 0],
   arms: plantedHand(.26, .14, [1, -.36, 0], [.14, 1]) };
 const up = { hips: [0, .31, .057], torso: [-114, 0, 0], neck: [36, 0, 0] };
 const bridgeKeys = pose => [[0, {}], [.4, pose, 'out'], [.55, pose], [.95, {}, 'smooth'], [1, {}]];
@@ -142,7 +142,7 @@ export default {
       hips: [0, .878, -.04], torso: [20, 0, 0], neck: [-18, 0, 0],
       arms: { hand: [.13, 1.1, .59], elbow: [.6, -.5, -.3], thumb: [0, 1, 0] },
       legL: { foot: [.12, 0, 0], knee: [.1, 0, 1], toeOut: 6 },
-      legR: { in: 'world', dir: [-.05, -1, .28], bend: 34, knee: [0, 0, 1], ankle: 0 },
+      legR: { in: 'world', dir: [-.05, -1, .28], bend: 48, knee: [0, 0, 1], ankle: 0 },
     },
     keys: [[0, {}],
       [.35, { legR: { in: 'world', dir: [-.12, -.91, -.4], bend: 5, knee: [0, 0, 1], ankle: -5 } }, 'out'],
