@@ -1,7 +1,7 @@
 import { plantedHand } from './plantedHand.js'
 
 // Supine on the floor: hip joint .11 above the floor, head toward -z, knees bent, feet flat.
-const SUP = { hips:[0,.11,0], torso:[-90,0,0], legs:{ foot:[.1,0,.4], knee:[.1,1,.3] } }
+const SUP = { hips:[0,.11,0], torso:[-90,0,0], neck:[-7,0,0], legs:{ foot:[.1,0,.4], knee:[.1,1,.3] } }
 // Arms crossed over the chest, each fist on the opposite shoulder.
 const CROSS = {
   armL: { in:'chest', hand:[-.09,1.36,.25], elbow:[.6,-.3,.8], twist:90, grip:.6 },
@@ -14,7 +14,7 @@ const EARS = { arms:{ in:'head', hand:[.12,1.58,.0], elbow:[1,.4,.1], twist:90, 
 const TUCK_L = { dir:[.08,.55,.8], bend:115, knee:[0,.8,-.55] }, TUCK_R = { dir:[-.08,.55,.8], bend:115, knee:[0,.8,-.55] }
 const REACH_L = { dir:[.05,-.98,.2], bend:5, knee:[0,0,1] }, REACH_R = { dir:[-.05,-.98,.2], bend:5, knee:[0,0,1] }
 
-const TOE_PLANK = { foot:[.08,.05,-.99], knee:[0,-1,0], heel:80 }
+const TOE_PLANK = { foot:[.08,.05,-.995], knee:[0,-1,0], heel:80 }
 const KNEE_PLANK = { foot:[.08,.02,-.89], knee:[0,-1,0], heel:80 }
 
 // Lying on the left side, body along x (head toward +x), chest facing +z. Feet stay planted at the same
@@ -83,14 +83,14 @@ export default {
     duration: 3.6, view: 80, props: [],
     base: { ...SUP, ...CROSS },
     keys: [[0,{}],
-      [.45,{ torso:[-38,0,0], spine:[50,0,0], neck:[-10,0,0], hips:[0,.13,-.02] }],
-      [.52,{ torso:[-38,0,0], spine:[50,0,0], neck:[-10,0,0], hips:[0,.13,-.02] }],
+      [.45,{ torso:[-38,0,0], spine:[50,0,0], neck:[-10,0,0], hips:[0,.11,-.02] }],
+      [.52,{ torso:[-38,0,0], spine:[50,0,0], neck:[-10,0,0], hips:[0,.11,-.02] }],
       [1,{}]],
   },
   crunch: {
     duration: 3.2, view: 80, props: [],
     base: { ...SUP, ...CROSS },
-    keys: [[0,{}], [.4,{ spine:[42,0,0], neck:[-8,0,0] }], [.5,{ spine:[42,0,0], neck:[-8,0,0] }], [1,{}]],
+    keys: [[0,{}], [.4,{ spine:[36,0,0], neck:[-8,0,0], torso:[-94,0,0] }], [.5,{ spine:[36,0,0], neck:[-8,0,0], torso:[-94,0,0] }], [1,{}]],
   },
   reverse_crunch: {
     duration: 3.6, view: 80, props: [],
@@ -135,13 +135,13 @@ export default {
       arms: plantedHand(.15,.76,[.2,-.5,-.8]),
     },
     keys: [
-      [0, { hips:[0,.30,-.05], torso:[88.5,0,0], legs:KNEE_PLANK }],
+      [0, { hips:[0,.315,-.05], torso:[88.5,0,0], legs:KNEE_PLANK }],
       [.2, { hips:[0,.275,-.05], legs:TOE_PLANK }],
       [.35, { hips:[0,.282,-.05], torso:[87.5,0,0], legs:TOE_PLANK }],
       [.5, { hips:[0,.275,-.05], legs:TOE_PLANK }],
       [.65, { hips:[0,.282,-.05], torso:[87.5,0,0], legs:TOE_PLANK }],
       [.8, { hips:[0,.275,-.05], legs:TOE_PLANK }],
-      [1, { hips:[0,.30,-.05], torso:[88.5,0,0], legs:KNEE_PLANK }],
+      [1, { hips:[0,.315,-.05], torso:[88.5,0,0], legs:KNEE_PLANK }],
     ],
   },
   side_plank: {
@@ -168,9 +168,9 @@ export default {
       { kind:'line', path:[[.0,1.95,.45],'handR'], material:'rope', r:.012 },
     ],
     base: {
-      hips:[0,.48,-.02], torso:[8,0,0],
+      hips:[0,.44,-.06], torso:[8,0,0],
       arms: { in:'head', hand:[.1,1.6,.0], elbow:[.5,-.3,-1], twist:90, grip:.8 },
-      legs: { foot:[.1,.05,-.43], knee:[0,-1,0], heel:80 },
+      legs: { foot:[.1,.02,-.43], knee:[0,-1,0], heel:80 },
     },
     keys: [[0,{}],
       [.45,{ torso:[18,0,0], spine:[52,0,0], neck:[-4,0,0] }],
@@ -246,10 +246,10 @@ export default {
   },
   heel_tap: {
     duration:3.6, view:26, props:[],
-    base:{ ...SUP, spine:[20,0,0], legs:{ foot:[.12,0,.265], knee:[.1,1,.3] },
+    base:{ ...SUP, spine:[20,0,0], legs:{ foot:[.2,0,.19], knee:[.1,1,.3] },
       arms:{ hand:[.31,.11,-.06], elbow:[1,.3,0], grip:0, twist:90 } },
-    keys:alternate({ spine:[20,24,0], armL:{ hand:[.23,.09,.145] } },
-      { spine:[20,-24,0], armR:{ hand:[-.23,.09,.145] } }),
+    keys:alternate({ spine:[20,24,0], armL:{ hand:[.22,.09,.15] } },
+      { spine:[20,-24,0], armR:{ hand:[-.22,.09,.15] } }),
   },
   ball_crunch: {
     duration:3.2, view:68, props:[{ kind:'ball', r:.28, pos:[0,.28,-.23] }],
@@ -259,10 +259,10 @@ export default {
   decline_sit_up: {
     duration:3.8, view:66,
     props:[
-      { kind:'pad', size:[.35,.08,1.37], pos:[0,.41,-.22], rot:[-16,0,0] },
-      { kind:'roller', pos:[0,.594,.36], length:.42, r:.055 },
+      { kind:'pad', size:[.35,.08,1.31], pos:[0,.41,-.25], rot:[-16,0,0] },
+      { kind:'roller', pos:[0,.554,.34], length:.42, r:.055 },
       { kind:'roller', pos:[0,.4,.644], length:.42, r:.05 },
-      { kind:'tube', path:[[0,.02,-.8],[0,.2,-.8],[0,.54,.42],[0,.594,.36],[0,.4,.644],[0,.02,.63]], r:.033 },
+      { kind:'tube', path:[[0,.02,-.8],[0,.2,-.8],[0,.54,.42],[0,.554,.34],[0,.4,.644],[0,.02,.63]], r:.033 },
       ...[-.8,.63].map(z => ({ kind:'bar', pos:[0,.03,z], length:.55, r:.03 })),
     ],
     base:{ ...CROSS, hips:[0,.63,0], torso:[-106,0,0], legs:{ foot:[.12,.26,.54], knee:[.05,1,.9], pitch:15 } },
@@ -289,14 +289,14 @@ export default {
   },
   toes_to_bar: {
     ...hang, duration:4.4,
-    keys:crunchRep({ hips:[0,1.33,.43], torso:[-69,0,0], spine:[32,0,0], neck:[15,0,0], legs:longLeg(136) }),
+    keys:crunchRep({ hips:[0,1.33,.43], torso:[-69,0,0], spine:[32,0,0], neck:[15,0,0], legs:longLeg(132) }),
   },
   captains_chair: {
     duration:3.4, view:56,
     props:[
-      { kind:'pad', size:[.42,.58,.08], pos:[0,1.26,-.18] },
+      { kind:'pad', size:[.42,.58,.08], pos:[0,1.26,-.17] },
       ...[-.27,.27].flatMap(x => [
-        { kind:'pad', size:[.16,.075,.37], pos:[x,1.185,.08] },
+        { kind:'pad', size:[.16,.075,.37], pos:[x,1.17,.08] },
         { kind:'tube', path:[[x,.03,.4],[x,.03,-.25],[x,1.43,-.25],[0,1.43,-.25]], r:.033 },
         { kind:'tube', path:[[x,1.1,-.25],[x,1.1,.33],[x,1.34,.33]], r:.016 },
       ]),
@@ -306,7 +306,7 @@ export default {
   },
   bird_dog: {
     duration:6.2, view:123, props:[],
-    base:{ hips:[0,.485,0], torso:[86,0,0], arms:handsDown, legs:{ in:'world', dir:[0,-1,0], knee:[0,0,1], bend:92, ankle:60 } },
+    base:{ hips:[0,.485,0], torso:[86,0,0], arms:handsDown, legs:{ in:'world', dir:[0,-1,.06], knee:[0,0,1], bend:92, ankle:62 } },
     keys:alternate(bird(1),bird(-1)),
   },
   shoulder_tap: {
@@ -322,8 +322,8 @@ export default {
   },
   woodchop: {
     duration:3.6, view:26,
-    props:[{ kind:'tower', pos:[-1.1,0,.42], rot:[0,90,0], pulley:1.91 },
-      { kind:'line', path:[[-1.1,1.91,.42],'hands'] }, { kind:'bar', at:'hands', length:.22 }],
+    props:[{ kind:'tower', pos:[-1.13,0,.62], rot:[0,90,0], pulley:2.1 },
+      { kind:'line', path:[[-1.13,2.1,.62],'hands'] }, { kind:'bar', at:'hands', length:.22 }],
     base:{ hips:[0,.845,.06], legs:{ foot:[.24,0,.08], knee:[.35,0,1] } },
     keys:[[0,chop(-44,1.7,.52)],[.41,chop(44,.99,.47)],[.48,chop(44,.99,.47)],[1,chop(-44,1.7,.52)]],
   },

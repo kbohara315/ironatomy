@@ -27,6 +27,21 @@ export function createHead(palette) {
   return new T.Mesh(geometry, new T.MeshStandardMaterial({ map: palette, roughness: .8 }))
 }
 
+// Glossy gel: clear where it faces the viewer, so the working muscles show, with grey edges and white reflections.
+function createGel() {
+  const gel = new T.MeshStandardMaterial({ roughness:.35, transparent:true, opacity:.2 })
+  gel.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float rim = .6*pow(1.-abs(dot(normal,normalize(vViewPosition))),.466);
+      float shine = 1.53*min(1.,1.5*max(reflectedLight.directSpecular.r,reflectedLight.directSpecular.g));
+      outgoingLight = mix(mix(outgoingLight,vec3(.479),rim),vec3(1.),min(1.,shine));
+      diffuseColor.a = min(.48,opacity+rim+shine);
+      #include <opaque_fragment>
+    `)
+  }
+  return gel
+}
+
 export async function loadModel(assets, body = 'male') {
   const [main, scene] = assets ?? (body === 'female' ? [await load('female')] : await Promise.all([load('anatomy'), load('shorts')]))
   const group = new T.Group()
@@ -53,17 +68,20 @@ export async function loadModel(assets, body = 'male') {
   const cloth = body === 'female' ? layers.shorts : scene.getObjectByProperty('isMesh',true)
   const shorts = body === 'female' ? cloth : new T.SkinnedMesh(cloth.geometry, new T.MeshStandardMaterial({ vertexColors: true, roughness: .94 }))
   if (body === 'female') {
-    shorts.material = new T.MeshStandardMaterial({ vertexColors:true, roughness:.94, side:T.DoubleSide })
-    layers.top.material = shorts.material.clone()
+    shorts.material = layers.top.material = createGel()
     head.scale.set(.875,.91,.88)
   } else {
     scene.updateMatrixWorld(true)
     shorts.bind(layers.sculpt.skeleton, cloth.matrixWorld)
   }
   shorts.frustumCulled = false
-  // Reserve the last palette cell for clothing so it cannot select a muscle.
-  const { count } = shorts.geometry.attributes.position
-  shorts.geometry.setAttribute('uv',new T.BufferAttribute(new Float32Array(count*2).map((_,i) => i%2 ? 0 : 511.5/512),2))
+  // Reserve the last palette cell for clothing so it cannot select a muscle. Her sheer clothes use the
+  // clear cell before it, which lets a tap reach the muscle beneath.
+  for (const { geometry } of body === 'female' ? [shorts,layers.top] : [shorts]) {
+    const cell = body === 'female' ? 510 : 511
+    const { count } = geometry.attributes.position
+    geometry.setAttribute('uv',new T.BufferAttribute(new Float32Array(count*2).map((_,i) => i%2 ? 0 : (cell+.5)/512),2))
+  }
   if (body !== 'female') group.add(shorts)
   let muscular, dressed, legsStill = true
   bones.head.add(head)
@@ -139,12 +157,15 @@ export async function loadModel(assets, body = 'male') {
     `)
   }
 
-  const muscularBones = layers.bones.geometry
-  let skeletalBones, loading
+  const muscularBones = layers.bones.geometry, muscularSkeleton = layers.bones.skeleton
+  let skeletalBones, skeletalSkeleton, loading
   function need(mode) {
     if (mode !== 'skeletal' || skeletalBones) return Promise.resolve()
     return loading ??= load(body === 'female' ? 'female-skeletal' : 'skeletal').then(scene => {
-      skeletalBones = scene.getObjectByProperty('isSkinnedMesh',true).geometry
+      const { geometry, skeleton } = scene.getObjectByProperty('isSkinnedMesh',true)
+      // gltfpack bakes each file's own position quantization into its inverse bind matrices, so keep these with the geometry.
+      skeletalSkeleton = new T.Skeleton(muscularSkeleton.bones,skeleton.boneInverses)
+      skeletalBones = geometry
     }).catch(error => { loading = null; throw error })
   }
   const fascia = layers.connective.geometry
@@ -165,6 +186,7 @@ export async function loadModel(assets, body = 'male') {
     painted = true
     previousMode = mode; previousExercise = exercise; previousSelected = selected; previousHover = hover
     layers.bones.geometry = bonesOnly ? skeletalBones : muscularBones
+    layers.bones.skeleton = bonesOnly ? skeletalSkeleton : muscularSkeleton
     muscular = mode === 'muscular'
     layers.sculpt.visible = muscular
     head.visible = !bonesOnly
@@ -189,7 +211,7 @@ export async function loadModel(assets, body = 'male') {
       const neutral = bonesOnly ? [230, 222, 207] : [226, 204, 182]
       const color = colors[regions[cell]] ?? (muscular ? ivory : neutral)
       // The U coordinate encodes a structure and V encodes baked occlusion.
-      const hidden = muscular && colors.erector_spinae && regions[cell] === 'thoracolumbar_fascia'
+      const hidden = cell === 510 || muscular && colors.erector_spinae && regions[cell] === 'thoracolumbar_fascia'
       for (let row = 0; row < 8; row++) {
         const shade = 1 - (1 - row / 7) * .55
         const start = (row * 2048 + cell * 4) * 4

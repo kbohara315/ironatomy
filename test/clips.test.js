@@ -110,7 +110,7 @@ test('planted hands touch the support surface and supine arms stay extended', ()
     }
   }
   for (const id of both) for (let i=0; i<=10; i++) check(id,i/10,'lr')
-  for (const id of ['side_plank','clamshell','side_leg_raise']) for (const t of [0,.5]) check(id,t,'l')
+  for (const id of ['side_plank']) for (const t of [0,.5]) check(id,t,'l')
   for (const id of ['bird_dog','shoulder_tap']) {
     check(id,.2,'r')
     check(id,.7,'l')

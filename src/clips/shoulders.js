@@ -28,12 +28,12 @@ export default {
     props: [{ kind:'rack', pos:[0,0,.05], hook:1.4, height:2.15 }, { kind:'barbell', at:'hands' }],
     base: { legs: stand, arms: { elbow:[.4,-1,.4], thumb:[-1,0,0] } },
     keys: [
-      [0, { arms:{ hand:[.25,1.42,.18] } }],
-      [.3, { arms:{ hand:[.25,1.68,.23] }, neck:[-8,0,0] }],
-      [.5, { arms:{ hand:[.25,1.98,.04], elbow:[.2,-1,-.1] }, neck:[0,0,0] }],
-      [.6, { arms:{ hand:[.25,1.98,.04], elbow:[.2,-1,-.1] } }],
-      [.85, { arms:{ hand:[.25,1.68,.23] }, neck:[-8,0,0] }],
-      [1, { arms:{ hand:[.25,1.42,.18] } }],
+      [0, { arms:{ hand:[.25,1.42,.25] } }],
+      [.3, { arms:{ hand:[.25,1.68,.26] }, neck:[-8,0,0] }],
+      [.5, { arms:{ hand:[.25,1.98,.08], elbow:[.2,-1,-.1] }, neck:[0,0,0] }],
+      [.6, { arms:{ hand:[.25,1.98,.08], elbow:[.2,-1,-.1] } }],
+      [.85, { arms:{ hand:[.25,1.68,.26] }, neck:[-8,0,0] }],
+      [1, { arms:{ hand:[.25,1.42,.25] } }],
     ],
   },
   shoulder_press: {
@@ -41,16 +41,16 @@ export default {
     props: [{ kind:'dumbbell', at:'handL' }, { kind:'dumbbell', at:'handR' }],
     base: { legs: stand, arms: { in:'chest', thumb:[-1,0,0] } },
     keys: [
-      [0, { arms:{ hand:[.36,1.46,.1], elbow:[.6,-1,.2] } }],
+      [0, { arms:{ hand:[.41,1.47,.1], elbow:[.6,-1,.2] } }],
       [.4, { arms:{ hand:[.2,2,.04], elbow:[.3,-1,.1] } }],
       [.5, { arms:{ hand:[.2,2,.04], elbow:[.3,-1,.1] } }],
-      [1, { arms:{ hand:[.36,1.46,.1], elbow:[.6,-1,.2] } }],
+      [1, { arms:{ hand:[.41,1.47,.1], elbow:[.6,-1,.2] } }],
     ],
   },
   machine_shoulder: {
     duration: 3.4, view: 50,
     props: [
-      { kind:'pad', pos:[0,.4,.08], size:[.42,.1,.44] }, { kind:'pad', pos:[0,.85,-.165], size:[.34,.7,.08] },
+      { kind:'pad', pos:[0,.37,.08], size:[.42,.1,.44] }, { kind:'pad', pos:[0,.85,-.165], size:[.34,.7,.08] },
       { kind:'box', material:'frame', pos:[0,.18,-.16], size:[.5,.06,.66] }, { kind:'box', material:'frame', pos:[0,.75,-.245], size:[.08,1.5,.08] },
       { kind:'box', material:'frame', pos:[0,1.238,-.3], size:[.76,.06,.06] },
       { kind:'bar', id:'h', pos:[0,1.14,.18], length:.6, r:.02 },
@@ -152,9 +152,9 @@ export default {
   },
 
   seated_press: {
-    duration:3.3, view:52, props:[bench,...weights],
-    base:{ ...seat, arms:{ hand:[.35,1.11,.1], elbow:[.65,-1,.27], thumb:[-1,0,0] } },
-    keys:lift({ arms:{ hand:[.18,1.65,.02], shrug:7 } }),
+    duration:3.3, view:52, props:[{ ...bench, pos:[0,0,-.12] },...weights],
+    base:{ ...seat, hips:[0,.54,0], arms:{ hand:[.35,1.11,.1], elbow:[.65,-1,.27], thumb:[-1,0,0] } },
+    keys:lift({ arms:{ hand:[.18,1.68,.02], shrug:7 } }),
   },
   arnold_press: {
     duration:3.6, view:40, props:weights,
@@ -178,7 +178,7 @@ export default {
   smith_shoulder: {
     duration:3.2, view:44,
     props:[bench,{ kind:'smith', pos:[0,0,.185], height:1.85 },{ kind:'barbell', at:'hands' }],
-    base:{ ...seat, arms:{ hand:[.29,1.12,.185], elbow:[.65,-1,.25], thumb:[-1,0,0] } },
+    base:{ ...seat, hips:[0,.537,.01], arms:{ hand:[.29,1.12,.185], elbow:[.65,-1,.25], thumb:[-1,0,0] } },
     keys:lift({ arms:{ hand:[.29,1.57,.185], shrug:6 } }),
   },
   kettlebell_press: {
@@ -217,7 +217,7 @@ export default {
   },
   seated_lateral_raise: {
     duration:3.4, view:38, props:[{ ...bench, incline:0 },...weights],
-    base:{ ...seat, arms:lateral }, keys:raised,
+    base:{ ...seat, hips:[0,.537,0], arms:{ ...lateral, dir:[.255,-1,0] } }, keys:raised,
   },
   band_lateral_raise: {
     duration:3.4, view:38,
@@ -227,18 +227,18 @@ export default {
   plate_raise: {
     duration:3.4, view:54,
     props:[{ kind:'plate', at:'hands', id:'disc', r:.16 }],
-    base:{ legs:stand, arms:forward, props:{ disc:{ rot:[0,90,-90] } } },
+    base:{ legs:stand, arms:{ ...forward, dir:[.08,-1,.2] }, props:{ disc:{ rot:[0,90,-90] } } },
     keys:lift({ arms:front, props:{ disc:{ rot:[0,90,0] } } }),
   },
   cable_front_raise: {
     duration:3.4, view:60,
     props:[
-      { kind:'tower', pos:[0,0,-.72], pulley:.12 },
-      { kind:'line', material:'cable', path:[[0,.12,-.72],{ id:'joint', pos:[0,0,0] }] },
+      { kind:'tower', pos:[0,0,-.5], pulley:.12 },
+      { kind:'line', material:'cable', path:[[0,.12,-.5],{ id:'joint', pos:[0,0,0] }] },
       { kind:'ball', id:'joint', r:.021 },
       { kind:'line', material:'rope', r:.014, path:['handL',{ id:'joint', pos:[0,0,0] },'handR'] },
     ],
-    base:{ legs:{ ...stand, foot:[.2,0,.08] }, arms:forward, props:{ joint:{ pos:[0,.62,.04] } } },
+    base:{ legs:{ ...stand, foot:[.2,0,.08] }, arms:forward, props:{ joint:{ pos:[0,.62,.14] } } },
     keys:[
       [0,{}],[.2,{ arms:{ dir:[.08,-.77,.65] }, props:{ joint:{ pos:[0,.82,.3] } } },'in'],
       [.4,{ arms:front, props:{ joint:{ pos:[0,1.18,.46] } } },'out'],
@@ -266,10 +266,10 @@ export default {
   reverse_pec_deck: {
     duration:3.6, view:140,
     props:[
-      { kind:'pad', pos:[0,.39,0], size:[.36,.09,.41] },
-      { kind:'pad', pos:[0,.92,.19], size:[.25,.39,.08] },
-      { kind:'tube', path:[[0,.39,0],[0,.035,0],[0,.035,.74],[0,1.66,.74],[0,1.66,0]], r:.035 },
-      { kind:'tube', path:[[0,.83,.74],[0,.83,.22]], r:.025 },
+      { kind:'pad', pos:[0,.37,0], size:[.36,.09,.41] },
+      { kind:'pad', pos:[0,.92,.245], size:[.21,.39,.08] },
+      { kind:'tube', path:[[0,.37,0],[0,.035,0],[0,.035,.74],[0,1.66,.74],[0,1.66,0]], r:.035 },
+      { kind:'tube', path:[[0,.83,.74],[0,.83,.275]], r:.025 },
       { kind:'tube', path:[[-.32,.03,0],[.32,.03,0]], r:.03 },
       ...[1,-1].flatMap(side => {
         const at = side > 0 ? 'handL' : 'handR'
@@ -285,7 +285,7 @@ export default {
     duration:3.6, view:138,
     props:[{ ...bench, pos:[0,0,0], rot:[0,180,0], incline:35, length:.64, seat:.15 },...weights],
     base:{
-      hips:[0,.55,-.035], torso:[55,0,0], legs:{ foot:[.21,0,-.75], knee:[.3,.2,1], heel:38 },
+      hips:[0,.595,-.07], torso:[55,0,0], legs:{ foot:[.21,0,-.75], knee:[.3,.2,1], heel:38 },
       arms:{ in:'world', dir:[.17,-1,0], bend:6, elbow:[0,0,-1], thumb:[0,0,1] },
     },
     keys:lift({ arms:{ dir:[.75,.59,.82], elbow:[0,-1,0], thumb:[0,1,0] } }),

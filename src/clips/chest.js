@@ -1,7 +1,7 @@
 import { plantedHand } from './plantedHand.js'
 
 const BENCH = { kind:'bench', pos:[0,0,-.1], length:.95, seat:.3 }
-const SUPINE = { hips:[0,.53,.02], torso:[-90,0,0], legs:{ foot:[.2,0,.36], knee:[.25,1,.4] } }
+const SUPINE = { hips:[0,.53,.02], torso:[-90,0,0], neck:[-10,0,0], legs:{ foot:[.2,0,.36], knee:[.25,1,.4] } }
 const DB = [{ kind:'dumbbell', at:'handL' }, { kind:'dumbbell', at:'handR' }]
 const INCL = { kind:'bench', pos:[0,0,-.1], length:.95, seat:.3, incline:30 }
 const INCL_POSE = { hips:[0,.53,.03], torso:[-60,0,0], legs:{ foot:[.2,0,.4], knee:[.25,1,.4] } }
@@ -19,6 +19,8 @@ const SEATED = { hips:[0,.535,0], legs:{ foot:[.17,0,.5], knee:[.1,.5,1] } }
 
 const lower = pose => [[0,{}],[.51,pose],[.57,pose],[1,{}]]
 const press = arms => [[0,{}],[.39,{ arms }],[.47,{ arms }],[1,{}]]
+// Pullover: palms at height y, z; the dumbbell centre hangs 55 mm below, so its top plate's inner face sits 7 mm over the palms (the thumbs reach up there).
+const pull = (y,z) => ({ arms:{ hand:[.066,y,z] }, props:{ db:{ pos:[0,y-.055,z], rot:[0,0,90] } } })
 const cables = height => [1,-1].flatMap(side => {
   const at = side > 0 ? 'handL' : 'handR'
   return [
@@ -40,8 +42,8 @@ const archer = (side,low=1) => {
 // Pec deck with the arms swung a degrees forward from straight out; each pad rides on the front of its forearm.
 const deck = angle => {
   const a = angle*Math.PI/180, c = Math.cos(a), z = Math.sin(a)
-  const pad = side => ({ pos:[side*(.165+.27*c-.075*z),1.2,-.005+.27*z+.075*c], rot:[0,-side*angle,0] })
-  return { arms:{ in:'world', dir:[c,-.05,z], bend:90, elbow:[0,-1,0], twist:90 }, props:{ padL:pad(1), padR:pad(-1) } }
+  const pad = side => ({ pos:[side*(.146+.27*c-.075*z),1.2,-.016+.27*z+.075*c], rot:[0,-side*angle,0] })
+  return { arms:{ in:'world', dir:[c,-.05,z], bend:90, elbow:[0,-1,0], twist:90, grip:.25 }, props:{ padL:pad(1), padR:pad(-1) } }
 }
 
 export default {
@@ -58,11 +60,10 @@ export default {
     duration: 3, view: 70,
     props: [{ kind:'bench', pos:[0,0,-.1], length:.95, seat:.3 }, { kind:'rack', pos:[0,0,-.95], hook:1.02, height:1.2 }, { kind:'barbell', at:'hands' }],
     base: {
-      hips:[0,.53,.02], torso:[-90,0,0],
+      ...SUPINE,
       arms: { hand:[.3,1.06,-.5], elbow:[.8,-1,.35], thumb:[-1,0,0], protract:-8 },
-      legs: { foot:[.2,0,.36], knee:[.25,1,.4] },
     },
-    keys: [[0,{}], [.45,{ arms:{ hand:[.3,.79,-.36] } }], [.52,{ arms:{ hand:[.3,.79,-.36] } }], [1,{}]],
+    keys: [[0,{}], [.45,{ arms:{ hand:[.3,.721,-.36] } }], [.52,{ arms:{ hand:[.3,.721,-.36] } }], [1,{}]],
   },
 
   band_press: {
@@ -87,7 +88,7 @@ export default {
       ...SUPINE,
       arms: { hand:[.3,1.06,-.44], elbow:[.8,-1,.35], thumb:[-1,0,0], protract:-8 },
     },
-    keys: [[0,{}], [.45,{ arms:{ hand:[.3,.79,-.44] } }], [.52,{ arms:{ hand:[.3,.79,-.44] } }], [1,{}]],
+    keys: [[0,{}], [.45,{ arms:{ hand:[.3,.718,-.44] } }], [.52,{ arms:{ hand:[.3,.718,-.44] } }], [1,{}]],
   },
 
   dumbbell_press: {
@@ -100,15 +101,17 @@ export default {
   incline_press: {
     duration: 3.2, view: 60,
     props: [INCL, ...DB],
-    base: { ...INCL_POSE, arms: { hand:[.22,1.33,-.4], elbow:[1,-1,.2], thumb:[-1,0,0], protract:-8 } },
-    keys: [[0,{}], [.45,{ arms:{ hand:[.34,.9,-.3] } }], [.52,{ arms:{ hand:[.34,.9,-.3] } }], [1,{}]],
+    // Back and head rest on the pad (INCL_POSE left the back 5 cm off it): hips slid back, a little more lean.
+    base: { ...INCL_POSE, hips:[0,.55,-.03], torso:[-65,0,0], arms: { hand:[.22,1.308,-.477], elbow:[1,-1,.2], thumb:[-1,0,0], protract:-8 } },
+    keys: [[0,{}], [.45,{ arms:{ hand:[.34,.879,-.42] } }], [.52,{ arms:{ hand:[.34,.879,-.42] } }], [1,{}]],
   },
 
   incline_barbell: {
     duration: 3.2, view: 70,
-    props: [INCL, { kind:'rack', pos:[0,0,-.5], hook:1.27, height:1.6 }, { kind:'barbell', at:'hands' }],
-    base: { ...INCL_POSE, arms: { hand:[.3,1.31,-.4], elbow:[.8,-1,.35], thumb:[-1,0,0], protract:-8 } },
-    keys: [[0,{}], [.45,{ arms:{ hand:[.3,.9,-.3] } }], [.52,{ arms:{ hand:[.3,.9,-.3] } }], [1,{}]],
+    props: [INCL, { kind:'rack', pos:[0,0,-.55], hook:1.289, height:1.6 }, { kind:'barbell', at:'hands' }],
+    // Back and head rest on the pad (INCL_POSE left the back 5 cm off it): hips slid back, a little more lean. Hands follow the shoulders.
+    base: { ...INCL_POSE, hips:[0,.55,-.03], torso:[-65,0,0], arms: { hand:[.3,1.288,-.477], elbow:[.8,-1,.35], thumb:[-1,0,0], protract:-8 } },
+    keys: [[0,{}], [.45,{ arms:{ hand:[.3,.911,-.38] } }], [.52,{ arms:{ hand:[.3,.911,-.38] } }], [1,{}]],
   },
 
   chest_press: {
@@ -132,7 +135,7 @@ export default {
     duration: 3.2, view: 60,
     props: [...DB],
     base: {
-      hips:[0,.11,0], torso:[-90,0,0], legs:{ foot:[.2,0,.45], knee:[.2,1,.5] },
+      hips:[0,.11,0], torso:[-90,0,0], neck:[-10,0,0], legs:{ foot:[.2,0,.45], knee:[.2,1,.5] },
       arms: { hand:[.19,.65,-.48], elbow:[1,-1,.2], thumb:[-1,0,0], protract:-8 },
     },
     keys: [[0,{}], [.45,{ arms:{ hand:[.4,.4,-.46] } }], [.55,{ arms:{ hand:[.4,.4,-.46] } }], [1,{}]],
@@ -148,8 +151,8 @@ export default {
   cable_fly: {
     duration: 3.6, view: 40,
     props: [
-      { kind:'tower', pos:[.85,0,-.4], height:2, pulley:1.8 }, { kind:'tower', pos:[-.85,0,-.4], height:2, pulley:1.8 },
-      { kind:'line', path:[[.85,1.8,-.4],'handL'], material:'cable' }, { kind:'line', path:[[-.85,1.8,-.4],'handR'], material:'cable' },
+      { kind:'tower', pos:[1.4,0,-.1], height:2, pulley:1.8 }, { kind:'tower', pos:[-1.4,0,-.1], height:2, pulley:1.8 },
+      { kind:'line', path:[[1.4,1.8,-.1],'handL'], material:'cable' }, { kind:'line', path:[[-1.4,1.8,-.1],'handR'], material:'cable' },
       { kind:'bar', at:'handL', length:.12, r:.015 }, { kind:'bar', at:'handR', length:.12, r:.015 },
     ],
     base: {
@@ -183,9 +186,9 @@ export default {
       legs: { foot:[.1,0,-.95], knee:[0,-1,.4], heel:60 },
     },
     keys: [
-      ...inclineDown.map((angle,i) => [i*.125,inclinePlank(angle),'linear']),
+      ...inclineDown.map((angle,i) => [i*.125,inclinePlank(i === 0 ? 37.08 : angle),'linear']),
       [.56,inclinePlank(20.9)],
-      ...inclineDown.slice(0,-1).reverse().map((angle,i) => [.67+i*.11,inclinePlank(angle),'linear']),
+      ...inclineDown.slice(0,-1).reverse().map((angle,i) => [.67+i*.11,inclinePlank(i === 3 ? 37.08 : angle),'linear']),
     ],
   },
 
@@ -208,7 +211,7 @@ export default {
       arms: { hand:[.26,1.15,0], elbow:[.45,.1,-1], thumb:[0,0,1] },
       legs: { in:'world', dir:[0,-1,.1], bend:115, knee:[0,0,1] },
     },
-    keys: [[0,{}], [.5,DIP_LOW], [.58,DIP_LOW], [1,{}]],
+    keys: [[0,{}], [.5,{ ...DIP_LOW, hips:[0,1.02,-.06] }], [.58,{ ...DIP_LOW, hips:[0,1.02,-.06] }], [1,{}]],
   },
 
   decline_press: {
@@ -221,7 +224,7 @@ export default {
       { kind:'barbell', at:'hands' },
     ],
     base:{
-      hips:[0,.68,0], torso:[-102,0,0],
+      hips:[0,.68,0], torso:[-102,0,0], neck:[-10,0,0],
       legs:{ foot:[.15,.33,.47], knee:[.2,1,.25], pitch:18 },
       arms:{ hand:[.3,1.09,-.46], elbow:[.8,-1,.45], thumb:[-1,0,0], protract:-8 },
     },
@@ -229,9 +232,10 @@ export default {
   },
   incline_smith: {
     duration:3.2, view:62,
-    props:[INCL,{ kind:'smith', pos:[0,0,-.29], width:1.1, height:1.62 },{ kind:'barbell', at:'hands' }],
-    base:{ ...INCL_POSE, arms:{ hand:[.3,1.29,-.29], elbow:[.85,-1,.32], thumb:[-1,0,0], protract:-8 } },
-    keys:lower({ arms:{ hand:[.3,.95,-.29] } }),
+    props:[INCL,{ kind:'smith', pos:[0,0,-.33], width:1.1, height:1.62 },{ kind:'barbell', at:'hands' }],
+    // Back and head rest on the pad (INCL_POSE left the back 4 cm off it): hips slid back, more lean. Machine and hands follow the shoulders.
+    base:{ ...INCL_POSE, hips:[0,.55,-.03], torso:[-65,0,0], arms:{ hand:[.3,1.268,-.33], elbow:[.85,-1,.32], thumb:[-1,0,0], protract:-8 } },
+    keys:lower({ arms:{ hand:[.3,.9,-.33] } }),
   },
   single_press: {
     duration:3.2, view:58, props:[BENCH,DB[0]],
@@ -247,11 +251,11 @@ export default {
     keys:lower({ arms:{ hand:[.056,.76,-.31] } }),
   },
   cable_press: {
-    duration:3.2, view:38, props:cables(1.28),
+    duration:3.2, view:38, props:cables(1.65),
     base:{
       hips:[0,.84,.05], torso:[8,0,0],
       legL:{ foot:[.12,0,.34], knee:[.1,.3,1] }, legR:{ foot:[-.12,0,-.25], knee:[-.1,.3,1] },
-      arms:{ hand:[.31,1.26,.23], elbow:[1,-.5,-.6], thumb:[-1,0,0] },
+      arms:{ hand:[.31,1.26,.23], elbow:[1,-1.2,-.3], thumb:[-1,0,0] },
     },
     keys:press({ hand:[.13,1.31,.69], protract:8 }),
   },
@@ -265,7 +269,8 @@ export default {
   },
   incline_fly: {
     duration:3.6, view:40, props:[INCL,...DB],
-    base:{ ...INCL_POSE, arms:{ in:'world', dir:[.255,1,.08], bend:18, elbow:[1,0,0], thumb:[0,0,-1], protract:-8 } },
+    // Back and head rest on the pad (INCL_POSE left the back 5 cm off it): hips slid back, a little more lean.
+    base:{ ...INCL_POSE, hips:[0,.55,-.03], torso:[-65,0,0], arms:{ in:'world', dir:[.255,1,.08], bend:18, elbow:[1,0,0], thumb:[0,0,-1], protract:-8 } },
     keys:lower({ arms:{ dir:[1,-.13,.07], elbow:[0,-1,0] } }),
   },
   low_cable_fly: {
@@ -277,12 +282,13 @@ export default {
     keys:press({ dir:[.205,-.19,1], elbow:[1,-.45,0] }),
   },
   pullover: {
-    duration:3.7, view:72, props:[BENCH,{ kind:'dumbbell', at:'hands', rot:[0,0,90], pos:[0,-.055,0], r:.08 }],
-    base:{ ...SUPINE, arms:{ hand:[.056,1.07,-.43], elbow:[1,-.35,.1], twist:90 } },
+    // The dumbbell hangs vertically; both open palms press up under the inside of its top plate, the handle between them.
+    duration:3.7, view:72, props:[BENCH,{ kind:'dumbbell', id:'db', rot:[0,0,90], r:.08 }],
+    base:{ ...SUPINE, ...pull(1.03,-.43), arms:{ ...pull(1.03,-.43).arms, elbow:[1,-.2,1.2], fingers:[0,0,-1], palm:[0,1,0], grip:0 } },
     keys:[
-      [0,{}],[.26,{ arms:{ hand:[.056,.96,-.84] } },'in'],
-      [.51,{ arms:{ hand:[.056,.64,-1.08] } },'out'],[.58,{ arms:{ hand:[.056,.64,-1.08] } }],
-      [.79,{ arms:{ hand:[.056,.96,-.84] } },'in'],[1,{},'out'],
+      [0,{}],[.26,pull(.96,-.84),'in'],
+      [.51,pull(.64,-1.08),'out'],[.58,pull(.64,-1.08)],
+      [.79,pull(.96,-.84),'in'],[1,{},'out'],
     ],
   },
   wide_push_up: {
@@ -293,7 +299,7 @@ export default {
   decline_push_up: {
     duration:3.2, view:68, props:[{ ...BENCH, pos:[.38,0,-.85], rot:[0,90,0] }],
     base:{
-      ...inclinePlank(-1.6,0,.42), legs:{ ...toes, foot:[.1,.42,-.95] },
+      ...inclinePlank(-1.2,0,.42), legs:{ ...toes, foot:[.1,.42,-.95] },
       arms:plantedHand(.22,.565,[.55,.4,-1]),
     },
     keys:plankPress({ ...inclinePlank(-8,0,.42), neck:[-6,0,0] },{ ...inclinePlank(-16,0,.42), neck:[-12,0,0] }),
@@ -309,20 +315,20 @@ export default {
   },
   clap_push_up: {
     duration:2.4, view:42, props:[],
-    base:{ ...inclinePlank(16.7), legs:toes, arms:plantedHand(.23,.5,[.55,.4,-1]) },
+    base:{ ...inclinePlank(17.04), legs:toes, arms:plantedHand(.23,.5,[.55,.4,-1]) },
     keys:[
-      [0,{}],[.19,inclinePlank(10),'in'],[.38,inclinePlank(2),'out'],[.486,inclinePlank(10),'in'],[.53,inclinePlank(16.7),'linear'],
+      [0,{}],[.19,inclinePlank(10),'in'],[.38,inclinePlank(2),'out'],[.486,inclinePlank(10),'in'],[.53,inclinePlank(17.04),'linear'],
       [.62,{ ...inclinePlank(28), arms:{ hand:[.028,.27,.38], fingers:[0,0,1], palm:[-1,0,0] } },'out'],
-      [.71,inclinePlank(16.7),'in'],[.82,inclinePlank(12),'out'],[1,{}],
+      [.71,inclinePlank(17.04),'in'],[.82,inclinePlank(12),'out'],[1,{}],
     ],
   },
   suspension_push_up: {
     duration:3.4, view:58,
-    props:['handL','handR'].flatMap(at => [
-      { kind:'line', path:[[0,1.95,.79],at], material:'band', r:.012 },
+    props:['handL','handR'].flatMap((at,i) => [
+      { kind:'line', path:[[(i ? -1 : 1)*.18,1.95,.79],at], material:'band', r:.012 },
       { kind:'bar', at, length:.17, r:.016 },
     ]),
     base:{ ...inclinePlank(35.5), legs:toes, arms:{ hand:[.18,.35,.39], elbow:[.65,.4,-1], thumb:[0,0,1] } },
-    keys:plankPress({ ...inclinePlank(25), arms:{ hand:[.26,.36,.355] } },{ ...inclinePlank(15), arms:{ hand:[.34,.37,.32] } }),
+    keys:plankPress({ ...inclinePlank(31), arms:{ hand:[.26,.36,.355] } },{ ...inclinePlank(26.6), arms:{ hand:[.34,.37,.32] } }),
   },
 }

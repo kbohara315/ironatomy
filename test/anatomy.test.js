@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Vector3 } from 'three'
+import { Box3, DefaultLoadingManager, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { muscles, regions, names } from '../src/catalog.js'
@@ -94,7 +94,10 @@ test('female model loads with clothing and poses shared clips', async () => {
   const model = await loadModel([scene],'female')
   model.paint('muscular',{})
   model.pose(clips.squat,.5)
-  assert.ok(clothing.every(mesh => mesh.visible))
+  assert.ok(clothing.every(mesh => mesh.visible && mesh.material.transparent))
+  // Taps pass through the clothes because their palette cell is clear.
+  const cell = Math.floor(clothing[0].geometry.attributes.uv.getX(0)*512)
+  assert.equal(model.palette.image.data[cell*16+3],0)
   assert.ok(model.extent(clips.squat).every(p => Number.isFinite(p.x+p.y+p.z)))
 })
 
@@ -160,3 +163,44 @@ test('search covers name, muscles, equipment and common short names', () => {
   assert.ok(searchScore(exercises.dumbbell_rdl,'rdl'))
   assert.ok(!searchScore(exercises.squat,'press'))
 })
+
+// The skeletal geometry arrives in a second file but is skinned to the body's bones, so both must agree in the rest pose.
+for (const body of ['male','female']) {
+  test(body + ' skeletal bones sit on the same joints as the bones inside the muscles', async () => {
+    const files = { male:['anatomy','skeletal'], female:['female','female-skeletal'] }[body]
+    const read = name => { const bytes = readFileSync('public/models/'+name+'.glb'); return loader.parseAsync(Uint8Array.from(bytes).buffer,'') }
+    const { scene } = await read(files[0])
+    const inside = scene.getObjectsByProperty('isSkinnedMesh',true).find(o => o.material.name === 'bones')
+    const { geometry:muscular } = inside
+    const boxes = mesh => {
+      scene.updateMatrixWorld(true)
+      const found = new Map(), at = new Vector3(), { position, skinIndex, skinWeight } = mesh.geometry.attributes
+      for (let i=0; i<position.count; i++) {
+        let best = 0
+        for (let j=1; j<4; j++) if (skinWeight.getComponent(i,j) > skinWeight.getComponent(i,best)) best = j
+        const name = mesh.skeleton.bones[skinIndex.getComponent(i,best)].name
+        if (!found.has(name)) found.set(name,new Box3())
+        found.get(name).expandByPoint(mesh.getVertexPosition(i,at).applyMatrix4(mesh.matrixWorld))
+      }
+      return found
+    }
+    const expected = boxes(inside)
+    const model = await loadModel(body === 'male' ? [scene,(await read('shorts')).scene] : [scene],body)
+    const { fetch } = globalThis
+    globalThis.ProgressEvent ??= Event
+    DefaultLoadingManager.setURLModifier(url => 'http://test/'+url)
+    globalThis.fetch = async request => new Response(readFileSync('public/'+new URL(request.url).pathname))
+    try { await model.need('skeletal') } finally { globalThis.fetch = fetch; DefaultLoadingManager.setURLModifier() }
+    model.paint('skeletal',{})
+    assert.notEqual(inside.geometry,muscular)
+    const actual = boxes(inside)
+    for (const name of ['upper_arm_l','forearm_l','hand_l','thigh_l','shin_l','foot_l','scapula_l','pelvis']) {
+      for (const corner of ['min','max']) for (const axis of 'xyz') {
+        assert.ok(Math.abs(actual.get(name)[corner][axis]-expected.get(name)[corner][axis]) < .005,name+' '+corner+' '+axis)
+      }
+    }
+    // Rigid bones must still meet at the elbow and wrist.
+    const apart = (a,b) => Math.hypot(...'xyz'.split('').map(k => Math.max(0,a.min[k]-b.max[k],b.min[k]-a.max[k])))
+    for (const [a,b] of [['upper_arm_l','forearm_l'],['forearm_l','hand_l']]) assert.ok(apart(actual.get(a),actual.get(b)) < .01,a+' meets '+b)
+  })
+}

@@ -228,12 +228,22 @@ for (const bone of skeleton.bones) {
 }
 result.updateMatrixWorld(true)
 const shifts = skeleton.bones.map((b,i) => b.getWorldPosition(new T.Vector3()).sub(before[i]))
+// Soft tissue follows the arm bones as they move apart, but rigid bones would leave gaps at the elbow and wrist,
+// so the arm bones (and fingers, about their hand) grow by the same 1.08 about their own joint.
+const armJoint = /^(upper_arm|forearm|radius|hand)_[lr]$/
+const anchor = bone => { while (bone.isBone && !armJoint.test(bone.name)) bone = bone.parent; return bone.isBone ? skeleton.bones.indexOf(bone) : -1 }
+const anchors = skeleton.bones.map(anchor)
 for (const mesh of [...result.children.filter(o => o.isSkinnedMesh),skeletal]) {
   const { position, skinIndex, skinWeight } = mesh.geometry.attributes
+  const rigid = mesh === skeletal || mesh.material.name === 'bones'
   for (let i=0; i<position.count; i++) {
-    const p = new T.Vector3().fromBufferAttribute(position,i)
-    for (let j=0; j<4; j++) p.addScaledVector(shifts[skinIndex.getComponent(i,j)],skinWeight.getComponent(i,j))
-    position.setXYZ(i,p.x,p.y,p.z)
+    const p = new T.Vector3().fromBufferAttribute(position,i), q = p.clone()
+    for (let j=0; j<4; j++) {
+      const bone = skinIndex.getComponent(i,j), weight = skinWeight.getComponent(i,j), arm = anchors[bone]
+      q.addScaledVector(shifts[rigid && arm >= 0 ? arm : bone],weight)
+      if (rigid && arm >= 0) q.addScaledVector(p.clone().sub(before[arm]),.08*weight)
+    }
+    position.setXYZ(i,q.x,q.y,q.z)
   }
 }
 skeleton.calculateInverses()

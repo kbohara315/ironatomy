@@ -6,37 +6,37 @@ const bell = (y, z, w = .28, elbow = [1, -.2, -1]) => ({ arms: { hand: [w, y, z]
 const hung = (x, z, bend = 10) => ({ arms: { in: 'world', dir: [x, -1, z], bend, elbow: [1, -.2, -1], thumb: [-1, 0, 0] } });
 const stance = { foot: [.13, 0, .078], knee: [.2, 0, 1], toeOut: 8 };
 
-const dlMid = { hips: [0, .67, -.244], torso: [56, 0, 0], neck: [-25, 0, 0], ...hung(.5, -.14) };
-const dlLow = { hips: [0, .55, -.3], torso: [66, 0, 0], neck: [-28, 0, 0], ...hung(.461, -.068, 2) };
+const dlMid = { hips: [0, .67, -.244], torso: [56, 0, 0], neck: [-25, 0, 0], ...hung(.5, -.122) };
+const dlLow = { hips: [0, .58, -.3], torso: [70, 0, 0], neck: [-28, 0, 0], ...hung(.465, -.079, 2) };
 
 const sumoStance = { foot: [.38, 0, .078], knee: [.8, 0, 1], toeOut: 34 };
-const sumoLow = { hips: [0, .44, -.26], torso: [48, 0, 0], neck: [-28, 0, 0], ...hung(.201, -.158, 14), legs: sumoStance };
-const sumoMid = { hips: [0, .62, -.22], torso: [40, 0, 0], neck: [-22, 0, 0], ...hung(.197, -.06, 12), legs: sumoStance };
+const sumoLow = { hips: [0, .46, -.26], torso: [50, 0, 0], neck: [-28, 0, 0], ...hung(.167, -.089, 8), legs: sumoStance };
+const sumoMid = { hips: [0, .62, -.22], torso: [40, 0, 0], neck: [-22, 0, 0], ...hung(.197, -.033, 12), legs: sumoStance };
 
 const kbStance = { foot: [.26, 0, .078], knee: [.5, 0, 1], toeOut: 20 };
-const kbLow = { hips: [0, .57, -.34], torso: [58, 0, 0], neck: [-28, 0, 0], ...hung(.014, -.089, 4.4), legs: kbStance };
+const kbLow = { hips: [0, .6, -.34], torso: [62, 0, 0], neck: [-28, 0, 0], ...hung(.014, -.125, 4), legs: kbStance };
 const kbMid = { hips: [0, .66, -.32], torso: [52, 0, 0], neck: [-24, 0, 0], ...hung(.04, -.02, 8), legs: kbStance };
 
 // Barbell Romanian deadlift: soft knees, hips travel back, bar slides down the thighs to just below the knees.
 const rdlStance = { foot: [.12, 0, .078], knee: [.15, 0, 1], toeOut: 8 };
-const rdlLow = { hips: [0, .78, -.2], torso: [50, 0, 0], neck: [-25, 0, 0], ...bell(.55, .18, .26), legs: rdlStance };
-const rdlMid = { hips: [0, .84, -.1], torso: [32, 0, 0], neck: [-15, 0, 0], ...bell(.7, .2, .26), legs: rdlStance };
+const rdlLow = { hips: [0, .8, -.24], torso: [58, 0, 0], neck: [-10, 0, 0], ...bell(.51, .18, .26), legs: rdlStance };
+const rdlMid = { hips: [0, .85, -.14], torso: [41, 0, 0], neck: [-8, 0, 0], ...bell(.68, .2, .26), legs: rdlStance };
 
 // Floor bridge: shoulder blades and head stay down at z -.4 while the pelvis rises about the shoulders.
-const lie = { hips: [0, .11, .1], torso: [-90, 0, 0], neck: [0, 0, 0],
+const lie = { hips: [0, .11, .1], torso: [-90, 0, 0], neck: [-7, 0, 0],
   arms: plantedHand(.26, .14, [1, -.36, 0], [.14, 1]) };
-const up = { hips: [0, .31, .057], torso: [-114, 0, 0], neck: [24, 0, 0] };
+const up = { hips: [0, .31, .057], torso: [-114, 0, 0], neck: [36, 0, 0] };
 const bridgeKeys = pose => [[0, {}], [.4, pose, 'out'], [.55, pose], [.95, {}, 'smooth'], [1, {}]];
 
 // 45 degree back extension bench: hips fixed on the pad, ankles hooked under rollers, legs run down and back.
 const beFrame = [
-  { kind: 'pad', pos: [0, .62, -.04], rot: [-45, 0, 0], size: [.4, .1, .28] },
+  { kind: 'pad', pos: [0, .583, -.04], rot: [-45, 0, 0], size: [.4, .1, .28] },
   { kind: 'roller', pos: [0, .39, -.63], length: .3, r: .04 }, { kind: 'roller', pos: [0, .5, -.52], length: .3, r: .04 },
   { kind: 'box', pos: [0, .27, -.64], rot: [-135, 0, 0], size: [.34, .03, .26] },
   ...[1, -1].flatMap(x => [
-    { kind: 'tube', path: [[x * .24, .02, -.95], [x * .24, .02, .6]], r: .02 },
-    { kind: 'tube', path: [[x * .24, .02, -.8], [x * .24, .26, -.62], [x * .24, .56, -.06], [x * .24, .6, -.05]], r: .02 },
-    { kind: 'tube', path: [[x * .24, .02, .5], [x * .24, .55, .12], [x * .24, .6, -.05]], r: .02 }]),
+    { kind: 'tube', path: [[x * .28, .02, -.95], [x * .28, .02, .6]], r: .02 },
+    { kind: 'tube', path: [[x * .28, .02, -.8], [x * .28, .26, -.62], [x * .28, .56, -.06], [x * .28, .6, -.05]], r: .02 },
+    { kind: 'tube', path: [[x * .28, .02, .5], [x * .28, .55, .12], [x * .28, .6, -.05]], r: .02 }]),
 ];
 const beBase = {
   hips: [0, .9, 0], torso: [45, 0, 0], neck: [0, 0, 0],
@@ -98,8 +98,8 @@ export default {
     props: [{ kind: 'dumbbell', at: 'handL' }, { kind: 'dumbbell', at: 'handR' }],
     base: { hips: [0, .884, .079], torso: [0, 0, 0], neck: [-5, 0, 0], ...bell(.83, .2, .24), legs: rdlStance },
     keys: [[0, {}],
-      [.3, { ...rdlMid, ...bell(.7, .2, .22) }, 'in'], [.5, { ...rdlLow, ...bell(.54, .17, .2) }, 'out'], [.6, { ...rdlLow, ...bell(.54, .17, .2) }],
-      [.8, { ...rdlMid, ...bell(.7, .2, .22) }, 'in'], [1, {}, 'out']],
+      [.15, { hips: [0, .87, -.03], torso: [20, 0, 0], ...bell(.78, .195, .23) }], [.3, { ...rdlMid, torso: [41, 0, 0], ...bell(.67, .19, .22) }, 'in'], [.5, { ...rdlLow, ...bell(.51, .17, .2) }, 'out'], [.6, { ...rdlLow, ...bell(.51, .17, .2) }],
+      [.8, { ...rdlMid, torso: [41, 0, 0], ...bell(.67, .19, .22) }, 'in'], [.85, { hips: [0, .87, -.03], torso: [20, 0, 0], ...bell(.78, .195, .23) }], [1, {}, 'out']],
   },
 
   hip_thrust: {
@@ -107,15 +107,15 @@ export default {
     props: [
       { kind: 'pad', pos: [0, .375, -.17], size: [.75, .07, .3] },
       ...[1, -1].map(x => ({ kind: 'box', pos: [x * .3, .175, -.17], size: [.06, .35, .28] })),
-      { kind: 'roller', in: 'hips', pos: [0, .886, .24], r: .045, length: .4 },
-      { kind: 'barbell', in: 'hips', pos: [0, .886, .24] },
+      { kind: 'roller', in: 'hips', pos: [0, .94, .27], r: .045, length: .4 },
+      { kind: 'barbell', in: 'hips', pos: [0, .94, .27] },
     ],
     base: {
-      hips: [0, .5, .38], torso: [-90, 0, 0], neck: [10, 0, 0],
-      arms: { in: 'hips', hand: [.3, .886, .24], elbow: [.6, -.5, -1], thumb: [-1, 0, 0] },
+      hips: [0, .53, .38], torso: [-90, 0, 0], neck: [10, 0, 0],
+      arms: { in: 'hips', hand: [.3, .94, .27], elbow: [.6, -.5, -1], thumb: [-1, 0, 0] },
       legs: { foot: [.17, 0, .8], knee: [.15, 1, .4], toeOut: 6 },
     },
-    keys: [[0, {}], [.1, {}], [.5, { hips: [0, .22, .29], torso: [-55, 0, 0] }], [.6, { hips: [0, .22, .29], torso: [-55, 0, 0] }], [.88, {}], [1, {}]],
+    keys: [[0, {}], [.1, {}], [.5, { hips: [0, .26, .29], torso: [-47, 0, 0] }], [.6, { hips: [0, .26, .29], torso: [-47, 0, 0] }], [.88, {}], [1, {}]],
   },
 
   bridge: {
@@ -127,7 +127,7 @@ export default {
   single_bridge: {
     duration: 4.2, view: 60,
     props: [],
-    base: { ...lie, legR: { in: 'world', dir: [-.05, 1, .1], bend: 90, knee: [0, 0, -1] }, legL: { foot: [.1, 0, .45], knee: [.1, 1, .2], toeOut: 6 } },
+    base: { ...lie, legR: { in: 'world', dir: [-.05, .77, .64], bend: 90, knee: [0, 0, -1] }, legL: { foot: [.1, 0, .45], knee: [.1, 1, .2], toeOut: 6 } },
     keys: bridgeKeys(up),
   },
 
@@ -167,7 +167,7 @@ export default {
     duration:3.6, view:62,
     props:[{ kind:'pad', pos:[0,.375,-.17], size:[.75,.07,.3] },
       ...[1,-1].map(x => ({ kind:'box', pos:[x*.3,.175,-.17], size:[.06,.35,.28] }))],
-    base:{ hips:[0,.22,.29], torso:[-55,0,0], neck:[14,0,0],
+    base:{ hips:[0,.29,.29], torso:[-50,0,0], neck:[14,0,0],
       arms:{ in:'chest', hand:[.064,1.323,.275], elbow:[.7,-1,.3], twist:80, grip:.2 },
       legL:{ foot:[.125,0,.8], knee:[.1,1,.4] },
       legR:{ in:'world', dir:[-.05,1,.22], bend:90, knee:[0,0,-1] } },
@@ -175,7 +175,7 @@ export default {
   },
   frog_pump: {
     duration:2.6, view:36, props:[],
-    base:{ ...lie, legs:{ foot:[.012,.075,.535], knee:[1,.44,0], tilt:-72, pitch:-25 } },
+    base:{ ...lie, legs:{ foot:[0,.075,.535], knee:[1,.44,0], tilt:-80, toeOut:-2, pitch:-25 } },
     keys:bridgeKeys(up),
   },
   pull_through: {
@@ -191,7 +191,7 @@ export default {
   },
   reverse_hyper: {
     duration:3.6, view:115,
-    props:[{ kind:'bench', pos:[0,0,.43], top:.89, length:.39, seat:.27, width:.36 },
+    props:[{ kind:'bench', pos:[0,0,.43], top:.82, length:.39, seat:.27, width:.36 },
       { kind:'tube', path:[[0,.79,.6],[0,.79,.735],[0,.82,.735]] },
       { kind:'bar', pos:[0,.82,.735], length:.5 }],
     base:{ hips:[0,1,0], torso:[90,0,0],
@@ -209,13 +209,21 @@ export default {
   },
   clamshell: {
     duration:3.2, view:145, props:[],
-    base:{ ...sideLying, legR:{ foot:[.64,.066,.04], knee:[0,0,1], tilt:-90, pitch:-19, toeOut:-43 },
+    // Own arms and head (sideLying is shared): head rests on the bottom arm, top hand rests on the top hip so it stays visible from behind.
+    base:{ ...sideLying, neck:[0,10,0],
+      armR:{ dir:[-.1,1,.25], elbow:[0,0,-1], bend:14, twist:110, grip:0 },
+      armL:{ hand:[-.16,.325,-.01], elbow:[0,.3,-1], fingers:[.5,-.5,.75], palm:[0,-1,0], grip:.4 },
+      legR:{ foot:[.64,.066,.04], knee:[0,0,1], tilt:-90, pitch:-19, toeOut:-43 },
       legL:{ foot:[.64,.12,.04], knee:[0,0,1], tilt:90, pitch:19, toeOut:43 } },
     keys:bridgeKeys({ legL:{ knee:[0,.68,.9] } }),
   },
   side_leg_raise: {
     duration:3.2, view:150, props:[],
-    base:{ ...sideLying, legL:{ dir:[-.105,-1,0], bend:3, knee:[0,0,1] }, legR:{ dir:[.035,-1,0], bend:3, knee:[0,0,1] } },
+    // Own arms and head (sideLying is shared): head rests on the bottom arm, top hand rests on the top hip.
+    base:{ ...sideLying, neck:[0,10,0],
+      armR:{ dir:[-.1,1,.25], elbow:[0,0,-1], bend:14, twist:110, grip:0 },
+      armL:{ hand:[-.16,.325,-.01], elbow:[0,.3,-1], fingers:[.5,-.5,.75], palm:[0,-1,0], grip:.4 },
+      legL:{ dir:[-.105,-1,0], bend:3, knee:[0,0,1] }, legR:{ dir:[.035,-1,0], bend:3, knee:[0,0,1] } },
     keys:bridgeKeys({ legL:{ dir:[.8,-1,0] } }),
   },
   cable_abduction: {

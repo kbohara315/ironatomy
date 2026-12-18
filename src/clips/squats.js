@@ -62,7 +62,7 @@ const pressKeys = (bottom, top) => [[0,top],[.5,bottom],[.58,bottom],[1,top]]
 const legPress = {
   duration: 3.8, view: 60,
   props: [
-    { kind:'pad', pos:[0,.26,HP[2]+.03], size:[.42,.08,.46] },
+    { kind:'pad', pos:[0,.289,HP[2]+.03], size:[.42,.08,.46] },
     { kind:'pad', in:'chest', pos:[0,1.12,-.105], size:[.42,.85,.07] },
     { kind:'box', pos:[0,.12,HP[2]], size:[.12,.24,.12] },
     { kind:'box', id:'sled', pos:sled0, rot:[90-32,0,0], size:[.66,.05,.54] },
@@ -120,7 +120,7 @@ const legExtension = {
     { kind:'pad', pos:[0,.36,extHipZ+.08], size:[.4,.09,.5] },
     { kind:'pad', in:'chest', pos:[0,1.15,-.105], size:[.4,.7,.07] },
     { kind:'box', pos:[0,.15,extHipZ], size:[.1,.3,.1] },
-    { kind:'box', pos:[0,.025,extHipZ+.2], size:[.5,.05,1] },
+    { kind:'box', pos:[0,.015,extHipZ+.2], size:[.5,.03,1] },
     ...rollerLever(.14,.17,.5,extHipZ+.42),
     ...handles,
   ],
@@ -132,13 +132,13 @@ const curlHipZ = -.05
 const seatedCurl = {
   duration: 3.8, view: 60,
   props: [
-    { kind:'pad', pos:[0,.43,curlHipZ+.08], size:[.4,.09,.5] },
+    { kind:'pad', pos:[0,.395,curlHipZ+.06], size:[.4,.09,.46] },
     { kind:'pad', in:'chest', pos:[0,1.15,-.105], size:[.4,.7,.07] },
     { kind:'box', pos:[0,.15,curlHipZ], size:[.1,.3,.1] },
-    { kind:'box', pos:[0,.025,curlHipZ+.2], size:[.5,.05,1] },
-    { kind:'pad', in:'thighL', pos:[0,.6,.17], size:[.5,.14,.07] },
-    ...[1,-1].map(x => ({ kind:'line', r:.02, material:'frame', path:[{ in:'thighL', pos:[x*.27,.6,.17] }, [x*.38,.75,curlHipZ+.2], [x*.38,.95,curlHipZ-.3], [x*.38,.03,curlHipZ-.3]] })),
-    ...rollerLever(-.02,.14,.565,curlHipZ+.42),
+    { kind:'box', pos:[0,.015,curlHipZ+.2], size:[.5,.03,1] },
+    { kind:'pad', in:'thighL', pos:[0,.6,.19], size:[.5,.14,.07] },
+    ...[1,-1].map(x => ({ kind:'line', r:.02, material:'frame', path:[{ in:'thighL', pos:[x*.27,.6,.19] }, [x*.38,.75,curlHipZ+.2], [x*.38,.95,curlHipZ-.3], [x*.38,.03,curlHipZ-.3]] })),
+    ...rollerLever(-.05,.14,.565,curlHipZ+.42),
     ...handles.map(h => ({ ...h, pos:[h.pos[0],.7,.0] })),
   ],
   base: { hips:[0,.54,curlHipZ], torso:[-10,0,0], neck:[10,0,0], arms:{ ...sideHandles, hand:[.27,.7,.0] } },
@@ -150,10 +150,10 @@ const lyingBase = { in:'hips', dir:[.06,-1,.1], knee:[0,0,1], ankle:10 }
 const lyingCurl = {
   duration: 3.8, view: 60,
   props: [
-    { kind:'pad', pos:[0,.27,.2], size:[.36,.1,1.3] },
+    { kind:'pad', pos:[0,.228,.2], size:[.36,.1,1.3] },
     { kind:'box', pos:[0,.11,.2], size:[.12,.22,.9] },
     { kind:'box', pos:[0,.025,.2], size:[.5,.05,1.1] },
-    ...rollerLever(-.02,.15,.405,-.42),
+    ...rollerLever(-.05,.15,.405,-.42),
     ...[1,-1].map(x => ({ kind:'bar', pos:[x*.24,.5,.6], rot:[0,0,90], length:.2, r:.016 })),
   ],
   base: { hips:[0,.46,0], torso:[90,0,0], neck:[-30,0,0], arms:{ in:'world', hand:[.24,.5,.6], elbow:[.6,.2,-1], twist:90 } },
@@ -162,7 +162,7 @@ const lyingCurl = {
 
 // ---- seated calf raise ----
 const calfKnee = .42
-const calfPose = (heel, pitch, kneeY) => ({ legs:{ foot:[.17,.12,calfKnee], knee:[.2,1,.3], heel, pitch, toeOut:8 }, arms:{ hand:[.14,kneeY+.06,.3] }, props:{ kneepad:{ pos:[0,kneeY,.33] } } })
+const calfPose = (heel, pitch, kneeY) => ({ legs:{ foot:[.17,.131,calfKnee], knee:[.2,1,.3], heel, pitch, toeOut:8 }, arms:{ hand:[.14,kneeY+.06,.3] }, props:{ kneepad:{ pos:[0,kneeY,.33] } } })
 const calf = {
   duration: 3.2, view: 60,
   props: [
@@ -174,7 +174,7 @@ const calf = {
     ...[1,-1].map(x => ({ kind:'line', r:.02, material:'frame', path:[{ id:'kneepad', pos:[x*.32,0,0] }, [x*.34,.9,-.25], [x*.34,.03,-.25]] })),
   ],
   base: { hips:[0,.58,0], torso:[0,0,0], neck:[0,0,0], arms:{ in:'world', hand:[.14,.73,.3], elbow:[.6,-.2,-.8], fingers:[0,0,1], palm:[0,-1,0], grip:0 } },
-  keys: [[0,calfPose(0,-20,.67)], [.3,calfPose(40,0,.74)], [.42,calfPose(40,0,.74)], [1,calfPose(0,-20,.67)]],
+  keys: [[0,calfPose(0,-20,.71)], [.3,calfPose(40,0,.78)], [.42,calfPose(40,0,.78)], [1,calfPose(0,-20,.71)]],
 }
 
 // ---- jump squat ----
@@ -244,7 +244,7 @@ const calfPress = a => {
   const foot = ankle(1).map((v,i) => v+.064*(c*U[i]-s*W[i]))
   return {
     legs:{ ...press(1).legs, foot:[.17,foot[1],foot[2]], pitch:-122+a, toeOut:0 },
-    props:{ sled:{ pos:ankle(1).map((v,i) => v+(.025+.064*c+.125*s)*U[i]+.335*W[i]) } },
+    props:{ sled:{ pos:ankle(1).map((v,i) => v+(.047+.064*c+.125*s)*U[i]+.335*W[i]) } },
   }
 }
 
@@ -256,9 +256,9 @@ export default {
   },
   goblet: {
     duration: 3.2, view: 55,
-    props: [{ kind:'kettlebell', in:'chest', pos:[0,1.31,.33] }],
+    props: [{ kind:'kettlebell', in:'chest', pos:[0,1.31,.37] }],
     base: {
-      arms: { in:'chest', hand:[.06,1.27,.33], elbow:[.35,-1,-.1], twist:90 },
+      arms: { in:'chest', hand:[.06,1.27,.37], elbow:[.35,-1,-.1], twist:90 },
       legs: { foot:[.15,0,.078], knee:[.45,0,1], toeOut:10 },
     },
     keys: [[0,{}], [.45,{ hips:[0,.42,-.12], torso:[28,0,0], neck:[-20,0,0] }], [.55,{ hips:[0,.42,-.12], torso:[28,0,0], neck:[-20,0,0] }], [1,{}]],
@@ -281,8 +281,8 @@ export default {
   sumo_squat: {
     duration:3.4, view:35, props:[{ kind:'dumbbell', at:'hands', rot:[0,0,90], r:.074 }],
     base:{ hips:[0,.84,.06], legs:{ foot:[.34,0,.08], knee:[.95,0,1], toeOut:35 },
-      arms:{ in:'chest', hand:[.047,.88,.32], elbow:[1,0,-.4], twist:90 } },
-    keys:squatRep(down([0,.4,-.08],18,-10)),
+      arms:{ in:'chest', hand:[.066,.88,.32], elbow:[1,0,-.4], twist:90 } },
+    keys:squatRep({ ...down([0,.4,-.08],18,-10), arms:{ hand:[.066,.88,.33] } }),
   },
   overhead_squat: {
     duration:3.6, view:57, props:[{ kind:'barbell', at:'hands' }],
@@ -298,7 +298,7 @@ export default {
     duration:3.6, view:65,
     props:[{ kind:'box', pos:[0,.04,1.85], size:[.25,.08,.22] },
       { kind:'line', path:[[0,.04,1.85],'hands'], material:'steel', r:.016 }, { kind:'plate', id:'disc', r:.14 }],
-    base:stand, keys:[[0,landSquat(.88,.06,9,1.29,.43)],...hold(.52,.6,landSquat(.43,-.22,21,.8,.115)),[1,landSquat(.88,.06,9,1.29,.43)]],
+    base:stand, keys:[[0,landSquat(.88,.06,9,1.29,.43)],...hold(.52,.6,landSquat(.43,-.22,21,.8,.13)),[1,landSquat(.88,.06,9,1.29,.43)]],
   },
   wall_sit: {
     duration:6.6, view:61, props:[{ kind:'box', size:[.94,1.8,.065], pos:[0,.9,-.16] }],
@@ -341,13 +341,13 @@ export default {
   },
   nordic_curl: {
     duration:4.6, view:117, props:[{ kind:'pad', pos:[0,.025,-.17], size:[.41,.05,.68] },
-      { kind:'roller', pos:[0,.2,-.35], r:.054, length:.45 },
-      ...[-.22,.22].map(x => ({ kind:'tube', path:[[x,0,-.35],[x,.2,-.35]], r:.02 }))],
+      { kind:'roller', pos:[0,.2,-.335], r:.054, length:.45 },
+      ...[-.22,.22].map(x => ({ kind:'tube', path:[[x,0,-.335],[x,.2,-.335]], r:.02 }))],
     base:{ arms:guard }, keys:[[0,nordic(0)],[.32,nordic(32),'in'],[.65,nordic(64),'out'],[.82,nordic(32),'in'],[1,nordic(0),'out']],
   },
   ball_leg_curl: {
     duration:3.8, view:117, props:[{ kind:'ball', id:'ball', r:.28 }],
-    base:{ neck:[35,0,0], arms:plantedHand(.46,-.027,[1,-.32,-.5],[.7,1]) },
+    base:{ neck:[42,0,0], arms:plantedHand(.46,-.027,[1,-.32,-.5],[.7,1]) },
     keys:pressKeys(curlBall(.49,-.095,-131,.56,.29,-40),curlBall(.32,0,-113,.6,.83,-112)),
   },
   single_rdl: {

@@ -23,7 +23,7 @@ const seatBase = { kind:'box', pos:[0,.17,-.08], size:[.12,.34,.12], material:'f
 
 // Lat pulldown: thigh pads, wide overhand grip, bar to the upper chest.
 const pdSit = {
-  hips:[0,.55,-.06], torso:[-8,0,0],
+  hips:[0,.58,-.06], torso:[-8,0,0],
   legs: { foot:[.17,0,.4], knee:[.1,1,.3], toeOut:6 },
 };
 const pdUp = { in:'world', hand:[.4,1.5,.12], elbow:[.7,-1,.2], thumb:[-1,0,0], protract:4 };
@@ -64,8 +64,15 @@ const rowTo = hand => rep({ arms:{ hand, protract:-15 } });
 const freeBar = { kind:'barbell', at:'hands' };
 
 export default {
-  pull_up: hang([-1,0,0]),
-  chin_up: (clip => ({ ...clip, view:40, base:{ ...clip.base, hips:[0,.985,.12], legs:{ ...clip.base.legs, foot:[.1,.235,-.2] } } }))(hang([1,0,0], 0, 1, .24, .3)),
+  pull_up: (() => {
+    const clip = hang([-1,0,0])
+    const top = { ...clip.keys[1][1], neck:[-5,0,0], arms:{ ...clip.keys[1][1].arms, elbow:[0,-1,-1] } }
+    return { ...clip, keys:[[0,{}],[.5,top],[.58,top],[1,{}]] }
+  })(),
+  chin_up: (clip => {
+    const top = { ...clip.keys[1][1], neck:[-5,0,0] }
+    return { ...clip, view:40, base:{ ...clip.base, hips:[0,.985,.12], legs:{ ...clip.base.legs, foot:[.1,.235,-.2] } }, keys:[[0,{}],[.5,top],[.58,top],[1,{}]] }
+  })(hang([1,0,0], 0, 1, .24, .3)),
   pulldown: {
     duration: 3.6, view: 140,
     props: [tower(.8, 2.25, 2.2), { kind:'tube', path:[[0,2.2,.8],[0,2.2,.3]], r:.025 }, seat, seatBase,
@@ -91,7 +98,7 @@ export default {
   })(),
 
   cable_row: (() => {
-    const hand = (x, y, z) => ({ in:'world', hand:[x,y,z], elbow:[.5,.2,-1], thumb:[0,1,0] });
+    const hand = (x, y, z) => ({ in:'world', hand:[x,y,z], elbow:[.12,-.2,-1], thumb:[0,1,0] });
     const reach = { arms: hand(.1,.86,.52), torso:[12,0,0], spine:[0,0,0], neck:[-6,0,0] };
     const pull = { arms: hand(.1,.8,.1), torso:[-2,0,0], spine:[0,0,0], neck:[-4,0,0], arms2: 0 };
     delete pull.arms2;
@@ -113,8 +120,8 @@ export default {
     const row = (y, z, e, p) => ({ in:'world', hand:[.3,y,z], elbow:e, thumb:[-1,0,0], protract:p });
     const stand = { hips:[0,.82,-.3], torso:[46,0,0], spine:[0,0,0], neck:[-30,0,0],
       legs:{ foot:[.14,0,.0], knee:[.12,0,1], toeOut:8 } };
-    const low = { ...stand, arms: row(.625,.1,[.4,.3,-1],4) };
-    const high = { ...stand, arms: row(.94,.18,[.6,.5,-1],-16) };
+    const low = { ...stand, arms: row(.625,.1,[.15,-.1,-1],4) };
+    const high = { ...stand, arms: row(.94,.18,[.2,.05,-1],-16) };
     return {
       duration: 3.4, view: 130,
       props: [{ kind:'barbell', at:'hands' }],
@@ -128,13 +135,13 @@ export default {
     const pose = { hips:[0,.87,-.2], torso:[80,0,0], spine:[0,0,0], neck:[-48,0,0] };
     const brace = { in:'world', hand:[-.15,.43,.44], elbow:[-.5,.2,-1], fingers:[0,0,1], palm:[0,-1,0], grip:0 };
     const low = { in:'world', hand:[.2,.4,.3], elbow:[.2,.2,-1], thumb:[0,0,1], protract:6 };
-    const high = { in:'world', hand:[.2,.7,.06], elbow:[.2,.65,-.76], thumb:[0,0,1], protract:-16 };
+    const high = { in:'world', hand:[.2,.66,.06], elbow:[.1,.15,-1], thumb:[0,0,1], protract:-16 };
     return {
       duration: 3.6, view: 120,
       props: [{ kind:'bench', pos:[-.1,0,-.05], top:.4, length:.8, seat:.8, width:.3 }, { kind:'dumbbell', at:'handL' }],
       base: { ...pose, armR: brace,
         legR: { in:'world', dir:[0,-1,.1], bend:90, knee:[0,0,1], ankle:30 },
-        legL: { foot:[.2,0,-.2], knee:[.2,.1,1], toeOut:12 } },
+        legL: { foot:[.28,0,-.27], knee:[.3,.1,1], toeOut:12 } },
       keys: [[0,{ armL: low }], [.42,{ armL: high },'out'], [.52,{ armL: high }], [1,{ armL: low }]],
     };
   })(),
@@ -142,13 +149,13 @@ export default {
   supported_row: (() => {
     // Prone on a 40 degree pad (rises toward +z); dumbbells hang beside it.
     const hang = { in:'world', dir:[.2,-1,0], bend:4, elbow:[.1,0,-1], twist:90 };
-    const pull = { in:'world', dir:[.75,-.25,-1], bend:80, elbow:[-.25,1,0], twist:90, protract:-18 };
+    const pull = { in:'world', dir:[.6,-.3,-1], bend:80, elbow:[-.1,1,-.2], twist:90, protract:-18 };
     const body = { hips:[0,.8,-.5], torso:[50,0,0], spine:[0,0,0], neck:[-38,0,0],
       legs:{ foot:[.14,.02,-.95], knee:[.1,-1,.2], heel:50 } };
     return {
       duration: 3.6, view: 130,
       props: [
-        { kind:'pad', pos:[0,.785,-.24], size:[.3,.08,.7], rot:[-40,0,0] },
+        { kind:'pad', pos:[0,.771,-.164], size:[.2,.08,.6], rot:[-40,0,0] },
         { kind:'tube', path:[[0,.92,-.04],[0,0,.25]], r:.025 }, { kind:'tube', path:[[0,.7,-.28],[0,0,-.25]], r:.025 },
         { kind:'box', pos:[0,.03,0], size:[.5,.06,.7], material:'frame' },
         { kind:'dumbbell', at:'handL' }, { kind:'dumbbell', at:'handR' }],
@@ -158,13 +165,13 @@ export default {
   })(),
 
   machine_row: (() => {
-    const grip = (x, y, z) => ({ in:'world', hand:[x,y,z], elbow:[.35,-.45,-1], thumb:[0,1,0] });
+    const grip = (x, y, z) => ({ in:'world', hand:[x,y,z], elbow:[.1,-.5,-1], thumb:[0,1,0] });
     const pose = (y, z, p) => ({ arms: { ...grip(.24,y,z), protract:p } });
     const out = pose(.98, .55, 6), half = pose(.969, .375, -6), pulled = pose(.912, .2, -18);
     return {
       duration: 3.6, view: 135,
       props: [seat, seatBase,
-        { kind:'pad', pos:[0,1.12,.235], size:[.34,.3,.09] },
+        { kind:'pad', pos:[0,.97,.235], size:[.34,.26,.09] },
         { kind:'tube', path:[[0,1.0,.28],[0,.5,.75],[0,.06,.75]], r:.03 },
         { kind:'box', pos:[0,.03,.4], size:[.5,.06,1.0], material:'frame' },
         { kind:'tube', path:[[.3,.3,.5],[.3,.05,.5],[.3,.05,.8],[-.3,.05,.8],[-.3,.05,.5],[-.3,.3,.5]], r:.03 },
@@ -179,8 +186,8 @@ export default {
   band_row: (() => {
     const A = [0,1.25,1.3]; // anchor post
     const grip = (z, y, x, p, e) => ({ in:'world', hand:[x,y,z], elbow:e, thumb:[0,1,0], protract:p });
-    const out = { arms: grip(.52,1.24,.1,6,[.5,.1,-1]) };
-    const pulled = { arms: grip(.12,1.1,.14,-18,[.4,.3,-1]) };
+    const out = { arms: grip(.52,1.24,.1,6,[.1,-.1,-1]) };
+    const pulled = { arms: grip(.2,1.1,.2,-18,[.1,-.1,-1]) };
     return {
       duration: 3.4, view: 120,
       props: [{ kind:'tube', path:[[0,0,1.3],[0,1.25,1.3]], r:.03 }, { kind:'box', pos:[0,.03,1.3], size:[.5,.06,.4], material:'frame' },
@@ -204,28 +211,31 @@ export default {
 
   inverted_row: (() => {
     // Rigid body pivots about the planted heels; bar fixed at y 1.0 over the shoulders.
-    const BARY = 1.0, ZA = 1.28, AY = .1; // ankle z / height
+    const BARY = 1.0, ZA = 1.0, AY = .1; // ankle z / height
     const body = (th, p) => {
       const c = Math.cos(th * Math.PI / 180), s = Math.sin(th * Math.PI / 180);
-      return { hips:[0, AY + .82 * s + .0, ZA - .82 * c], torso:[-(90 - th), 0, 0], neck:[8,0,0],
-        arms:{ hand:[.3,BARY,0], elbow:[.6,-.3,1], thumb:[-1,0,0], protract:p } };
+      return { hips:[0, AY + .82 * s + .0, ZA - .82 * c], torso:[-(90 - th), 0, 0], neck:[22,0,0],
+        arms:{ hand:[.3,BARY,0], elbow:[.2,-.3,1], thumb:[-1,0,0], protract:p } };
     };
     return {
       duration: 3.6, view: 60,
       props: [{ kind:'rack', pos:[0,0,-.25], width:1.0, height:1.3, hook:BARY }, { kind:'barbell', pos:[0,BARY,0] }],
       base: { legs:{ foot:[.1,0,ZA], knee:[.05,1,0], heel:-20 } },
-      keys: [[0, body(16,4)], [.45, body(38,-14), 'out'], [.55, body(38,-14)], [1, body(16,4)]],
+      keys: [[0, body(20,4)], [.45, body(38,-14), 'out'], [.55, body(38,-14)], [1, body(20,4)]],
     };
   })(),
 
-  wide_pull_up: overhead(.445,[-1,0,0]),
-  neutral_pull_up: overhead(.225,[0,0,-1],true),
+  wide_pull_up: (clip => ({ ...clip, keys:rep({ ...clip.keys[1][1], neck:[-5,0,0] }) }))(overhead(.445,[-1,0,0])),
+  neutral_pull_up: (clip => ({ ...clip,
+    base:{ ...clip.base, arms:{ ...clip.base.arms, elbow:[0,-1,0] } },
+    keys:rep({ ...clip.keys[1][1], neck:[8,0,0], arms:{ ...clip.keys[1][1].arms, elbow:[-.3,-1,0] } }),
+  }))(overhead(.225,[0,0,-1],true)),
   assisted_pull_up: (() => {
     const clip = overhead(.33,[-1,0,0]);
-    return { ...clip, base:{ ...clip.base, legs:{ foot:[.11,.31,.16], knee:[.08,0,1], pitch:22 } },
-      keys:rep({ ...clip.keys[1][1], legs:{ foot:[.11,.78,.16], knee:[.08,0,1], pitch:22 } }), props:[...clip.props,
-      { kind:'line', material:'band', r:.012, path:[[.28,BAR,.1],
-        { in:'shinL', pos:[.15,.389,.08] }, { in:'shinL', pos:[.005,.389,.08] },[.03,BAR,.1]] }] };
+    return { ...clip, base:{ ...clip.base, arms:{ ...clip.base.arms, elbow:[0,-.3,-1] }, legs:{ foot:[.11,.31,.16], knee:[.08,0,1], pitch:22 } },
+      keys:rep({ ...clip.keys[1][1], neck:[8,0,0], arms:{ ...clip.keys[1][1].arms, elbow:[0,0,-1] }, legs:{ foot:[.11,.78,.16], knee:[.08,0,1], pitch:22 } }), props:[...clip.props,
+      { kind:'line', material:'band', r:.012, path:[[.7,BAR,.1],
+        { in:'shinL', pos:[.15,.389,.08] }, { in:'shinL', pos:[.13,.389,.12] },[.69,BAR,.1]] }] };
   })(),
   scapular_pull_up: {
     duration:2.8, view:155, props:[{ kind:'pullup', height:BAR, pos:[0,0,.08] }],
@@ -246,12 +256,12 @@ export default {
     duration:3.2, view:140,
     props:[{ kind:'tube', path:[[0,0,.75],[0,2,.75],[0,2,.4]] },
       { kind:'line', path:['handL',[0,2,.4],'handR'], material:'band', r:.009 }],
-    base:{ ...kneeling, arms:reachHigh }, keys:rep({ arms:pullLow }),
+    base:{ ...kneeling, arms:{ ...reachHigh, elbow:[0,-1,-1] } }, keys:rep({ arms:pullLow }),
   },
   t_bar_row: (() => {
     const pose = angle => {
       const s = Math.sin(angle*Math.PI/180), c = Math.cos(angle*Math.PI/180);
-      return { arms:{ hand:[.1,.125+1.48*s,-1.22+1.48*c], protract:6-(angle-12)*1.4 },
+      return { arms:{ hand:[.1,.125-(angle-13)*.004+1.48*s,-1.22+1.48*c], protract:6-(angle-12)*1.4 },
         props:{ load:{ pos:[0,.04+1.77*s,-1.22+1.77*c], rot:[-angle,-90,0] } } };
     };
     return {
@@ -260,14 +270,14 @@ export default {
         { kind:'line', path:[[0,.04,-1.22],{ id:'load', pos:[0,0,0] }], material:'steel', r:.017 },
         { kind:'plate', id:'load', r:.155 }, ...handles,
         { kind:'tube', at:'hands', path:[[-.1,0,0],[0,-.085,0],[.1,0,0]], r:.014 }],
-      base:{ ...rowStance, arms:{ thumb:[0,0,1], elbow:[.32,.6,-1] } },
+      base:{ ...rowStance, arms:{ thumb:[0,0,1], elbow:[0,-1,-1] } },
       keys:[[0,pose(13)],[.2,pose(20),'in'],[.4,pose(27),'out'],[.5,pose(27)],[.75,pose(20),'in'],[1,pose(13),'out']],
     };
   })(),
   pendlay_row: {
     duration:2.8, view:118, props:[{ ...freeBar, plate:.22 }],
-    base:{ ...rowStance, hips:[0,.665,-.35], torso:[80,0,0], arms:rowGrip([.31,.22,.14],[-1,0,0]) },
-    keys:[[0,{}],[.29,{ arms:{ hand:[.31,.555,.04], protract:-12 } }],[.78,{}],[1,{}]],
+    base:{ ...rowStance, hips:[0,.665,-.35], torso:[80,0,0], arms:rowGrip([.31,.22,.19],[-1,0,0]) },
+    keys:[[0,{}],[.29,{ arms:{ hand:[.31,.525,.04], protract:-12 } }],[.78,{}],[1,{}]],
   },
   underhand_row: {
     duration:3.2, view:122, props:[freeBar],
@@ -284,7 +294,7 @@ export default {
   },
   seal_row: {
     duration:3.3, view:124,
-    props:[{ kind:'bench', top:.78, length:.76, seat:.39, width:.27 },
+    props:[{ kind:'bench', top:.72, length:.95, seat:.39, width:.27 },
       { kind:'dumbbell', at:'handL' },{ kind:'dumbbell', at:'handR' }],
     base:{ hips:[0,.89,0], torso:[90,0,0], legs:{ dir:[.07,-1,0], knee:[0,0,1], bend:18, ankle:25 },
       arms:rowGrip([.29,.325,.49],[0,0,1]) },
@@ -294,9 +304,9 @@ export default {
     const lean = (angle,y,z,p) => {
       const a = angle*Math.PI/180;
       return { hips:[0,.083+.821*Math.sin(a),.772-.821*Math.cos(a)], torso:[angle-90,0,0],
-        arms:{ hand:[.23,y,z], elbow:[.26,-1,-.85], twist:90, protract:p } };
+        arms:{ hand:[.23,y,z], elbow:[.1,-1,-.85], twist:90, protract:p } };
     };
-    const low = lean(29,1.035,.107,7), mid = lean(41.5,1.093,.087,-4), high = lean(54,1.15,.071,-14);
+    const low = lean(29,1.035,.107,7), mid = lean(41.5,1.093,.087,-4), high = { ...lean(54,1.15,.145,-14), neck:[10,0,0] };
     return { duration:3.5, view:65,
       props:[...handles,{ kind:'tube', path:[[0,0,1.15],[0,1.35,1.15],[0,1.35,.922]] },{ kind:'line', path:['handL',[0,1.35,.922],'handR'], material:'band', r:.012 }],
       base:{ legs:{ foot:[.11,0,.8], knee:[.04,1,0], heel:-26 } },
@@ -325,9 +335,9 @@ export default {
   },
   superman: {
     duration:3.4, view:118, props:[],
-    base:{ hips:[0,.16,0], torso:[90,0,0], neck:[-8,0,0],
-      arms:{ dir:[.18,1,.16], bend:4, elbow:[1,0,0], twist:165, grip:0 },
-      legs:{ dir:[.05,-1,.106], bend:3, knee:[0,0,1], ankle:45 } },
+    base:{ hips:[0,0.13,0], torso:[83,0,0], neck:[14,0,0],
+      arms:{ dir:[.18,1,.36], bend:4, elbow:[1,0,0], twist:165, grip:0 },
+      legs:{ dir:[.05,-1,-.02], bend:3, knee:[0,0,1], ankle:45 } },
     keys:rep({ spine:[-16,0,0], arms:{ dir:[.18,1,.02] }, legs:{ dir:[.05,-1,-.18] } }),
   },
 };
