@@ -12,9 +12,26 @@ import { createElement, Play, Pause, SkipBack, SkipForward, Repeat, Ellipsis, Se
 import { muscles, names } from './catalog'
 import { exercises, groups, searchScore } from './exercises'
 import { equipment, idFromHash, load, remember, save, sections } from './library'
-import { clips } from './clips'
-import { loadModel } from './model'
-import { createViewer } from './viewer'
+import { recommend } from './recommendations'
+let saveFailureShown = false
+const saveState = state => {
+  const ok = save(state)
+  if (!ok && !saveFailureShown) { saveFailureShown = true; toast('Changes could not be saved in this browser.') }
+  return ok
+}
+let saved = load()
+if (saved.setup) {
+  const { runOnboarding } = await import('./onboarding')
+  const profile = await runOnboarding({ mode:'first', state:saved, onCheckpoint:draft => saveState({ ...saved, draft }) })
+  if (profile) {
+    const area = recommend(profile, exercises).defaultArea ?? saved.area
+    saved = { ...saved, profile, draft:null, body:profile.body, gear:profile.gear, area }
+    saveState(saved)
+  }
+}
+const [{ clips }, { loadModel }, { createViewer }] = await Promise.all([
+  import('./clips'), import('./model'), import('./viewer'),
+])
 
 const $ = selector => document.querySelector(selector)
 const icons = { play:Play, prev:SkipBack, next:SkipForward, repeat:Repeat, more:Ellipsis, search:Search, close:X, down:ChevronDown }
@@ -24,9 +41,10 @@ const [drawer, stage, play, scrub, results, views, layers, areas, bodies] =
   ['ui-drawer', '#stage', '#play', '#scrub', '#results', '#views', '#layers', '#areas', '#body'].map($)
 const wide = matchMedia('(min-width: 821px), (orientation: landscape) and (max-height: 520px)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-const saved = load(), PAGE = 40
-// Opens on the link, else the last body area. A first visit opens the push-up demo.
-let active = idFromHash(location.hash) ?? saved.recent.find(id => exercises[id].area === saved.area) ?? (saved.area ? Object.values(groups[saved.area])[0][0] : 'push_up')
+const PAGE = 40
+// Opens on the link, else a recent exercise, then the selected area's first exercise.
+const firstInArea = (name, equipmentFilter = saved.gear) => Object.values(groups[name] ?? {}).flat().find(id => !equipmentFilter || exercises[id].equipment.includes(equipmentFilter)) ?? Object.values(groups[name] ?? {}).flat()[0]
+let active = idFromHash(location.hash) ?? saved.recent.find(id => exercises[id].area === saved.area && (!saved.gear || exercises[id].equipment.includes(saved.gear))) ?? firstInArea(saved.area) ?? 'push_up'
 let viewer, model, body = saved.body, wantedBody = body, selected, area = exercises[active].area, tab = area, muscle = null, gear = saved.gear, recent = saved.recent, limit = PAGE, mode = 'muscular', wanted = mode
 let labels = true, loop = true, rate = 1, playing = false, demo = false, progress = 0, previous, frame, ids = []
 
@@ -172,7 +190,7 @@ areas.addEventListener('valuechange', e => {
   deselect()
   renderList()
 })
-const persist = () => save({ body, area, gear, recent })
+const persist = () => saveState({ ...saved, body, area, gear, recent })
 // select() toggles a selected muscle off, which also drops the filter.
 $('#muscle').onclick = () => { selected = muscle; select(muscle); areaButton().focus() }
 $('#equip').onclick = () => { setGear(''); areaButton().focus() }
@@ -363,8 +381,36 @@ async function setBody(next) {
 bodies.addEventListener('valuechange', e => setBody(e.detail.value))
 $('#more').addEventListener('action', e => {
   const action = { in:() => viewer.zoom(1.25), out:() => viewer.zoom(.8), reset:() => { selected = null; reset() }, copy:copyLink, help:() => { $('#about').open = true } }[e.detail.value]
-  action?.()
+  if (e.detail.value === 'profile') editProfile()
+  else if (e.detail.value === 'reset-profile') resetProfile()
+  else action?.()
 })
+async function editProfile() {
+  const { runOnboarding } = await import('./onboarding')
+  const profile = await runOnboarding({ mode:'edit', state:{ ...saved, profile:saved.profile ?? { body, gear } } }) // a migrated user has no profile yet: start from what they use now
+  if (profile) applyProfile(profile)
+}
+async function resetProfile() {
+  if (!confirm('Reset your profile? Your recent exercises will be kept.')) return
+  saved = { ...saved, body, area, gear, recent, profile:null, draft:{ step:'body', answers:{} } } // live viewer choices; the draft makes an immediate reload resume setup
+  saveState(saved)
+  const { runOnboarding } = await import('./onboarding')
+  const profile = await runOnboarding({ mode:'first', state:saved, onCheckpoint:draft => { saved = { ...saved, draft }; persist() } })
+  if (profile) applyProfile(profile)
+}
+function applyProfile(profile) {
+  const nextArea = recommend(profile, exercises).defaultArea ?? area
+  saved = { ...saved, profile, draft:null }
+  gear = profile.gear
+  area = tab = nextArea
+  const candidate = idFromHash(location.hash) ?? recent.find(id => exercises[id].area === area && (!gear || exercises[id].equipment.includes(gear))) ?? firstInArea(area, gear)
+  if (candidate) active = candidate
+  picker.value = gear || 'all'
+  renderList()
+  if (profile.body === body) persist()
+  else setBody(profile.body)
+  choose(active, false, 'replace')
+}
 $('[value=labels]').addEventListener('checkedchange', e => { labels = e.detail.value; repaint() })
 $('[value=pan]').addEventListener('checkedchange', e => viewer?.pan(e.detail.value))
 
@@ -472,6 +518,7 @@ function saveOffline() {
   if (!import.meta.env.PROD || !navigator.serviceWorker) return
   navigator.serviceWorker.oncontrollerchange = () => {
     for (const { src, naturalWidth } of results.querySelectorAll('img')) if (naturalWidth) fetch(src).catch(() => {})
+    for (const { name } of performance.getEntriesByType('resource')) if (/\/models\/[\w-]+\.glb$/.test(name)) fetch(name).catch(() => {}) // models are no longer precached
   }
   navigator.serviceWorker.register('./sw.js').catch(console.warn)
 }

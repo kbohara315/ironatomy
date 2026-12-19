@@ -13,7 +13,7 @@ export default defineConfig({
     // The app shell is saved for offline use. Pictures and other alphabets are saved when first shown.
     async writeBundle({ dir }, bundle) {
       const files = ['./',...Object.keys(bundle).filter(name => /\.(js|css)$|-latin-wght/.test(name)),
-        ...['anatomy','shorts','skeletal'].map(name => 'models/'+name+'.glb'),'mark.svg']
+        'mark.svg']
       const hash = createHash('sha256')
       for (const name of (await readdir(dir,{ recursive:true })).sort()) if (/\.\w+$/.test(name)) hash.update(name).update(await readFile(resolve(dir,name)))
       const sw = await readFile(resolve(dir,'sw.js'),'utf8')
