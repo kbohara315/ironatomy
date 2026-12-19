@@ -190,23 +190,26 @@ ui-toast-action button { padding: 0 12px; color: #ffb09c; font-weight: 700 }
 @media (prefers-reduced-motion: reduce) { * { transition: none!important; animation: none!important } }
 
 /* Onboarding */
-.onboarding-overlay { position: fixed; z-index: 10000; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: #1216219c }
-.onboarding-panel { width: min(560px, 100%); max-height: 100%; overflow-y: auto; padding: clamp(20px, 5vw, 36px); border: 1px solid var(--line); border-radius: 22px; background: #fff; box-shadow: var(--shadow); font-size: 15px; line-height: 1.5 }
+.onboarding-overlay { position: fixed; inset: 0; box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: auto; padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); border: 0; background: transparent; overflow: hidden }
+.onboarding-overlay::backdrop { background: #1216219c }
+.onboarding-panel { display: flex; flex-direction: column; width: min(560px, 100%); max-height: 100%; min-height: 0; margin: auto; overflow: hidden; padding: clamp(16px, 5vw, 36px); border: 1px solid var(--line); border-radius: 22px; background: #fff; box-shadow: var(--shadow); font-size: 16px; line-height: 1.5 }
 .onboarding-top, .onboarding-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px }
 .onboarding-progress, .onboarding-privacy { color: var(--muted); font-size: 13px }
 .onboarding-panel h1 { margin: 18px 0; font: 800 clamp(23px, 6vw, 30px)/1.2 var(--display); letter-spacing: -.7px }
-.onboarding-content { display: grid; gap: 9px; max-height: 55dvh; overflow-y: auto; padding: 2px 2px 8px }
+.onboarding-content { display: grid; grid-auto-rows: max-content; flex: 1 1 auto; align-content: start; gap: 9px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 2px 8px }
+.onboarding-gear { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 .onboarding-option, .onboarding-field { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff }
 .onboarding-option:has(input:checked) { border-color: #f3b9a8; background: var(--tint) }
 .onboarding-option input { width: 20px; height: 20px; accent-color: var(--accent) }
 .onboarding-field { align-items: flex-start; flex-direction: column; gap: 4px; font-weight: 650 }
-.onboarding-field input, .onboarding-field textarea { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: white }
+.onboarding-field input, .onboarding-field textarea { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: white; font-size: 16px }
 .onboarding-field textarea { min-height: 72px; resize: vertical }
 .onboarding-errors { min-height: 0; color: #a62e16; font-size: 14px }
 .onboarding-errors:empty { display: none }
-.onboarding-actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 18px }
+.onboarding-actions { flex: none; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; padding-top: 8px }
 .onboarding-actions button, .onboarding-top button, .onboarding-content button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 11px; background: #fff; font-weight: 650 }
 .onboarding-actions .primary { border-color: var(--accent); background: var(--accent); color: white }
 .onboarding-content > p { padding: 6px 0 }
-@media (max-width: 420px) { .onboarding-overlay { place-items: stretch; padding-inline: 8px } .onboarding-panel { margin: auto 0; padding: 20px 16px; border-radius: 18px } }
-@media (orientation: landscape) and (max-height: 520px) { .onboarding-overlay { place-items: start center } .onboarding-panel { margin: 0 auto } .onboarding-content { max-height: 38dvh } }
+@media (max-width: 420px) { .onboarding-panel { padding: 14px 12px; border-radius: 18px } .onboarding-gear { grid-template-columns: 1fr } }
+@media (min-width: 600px) { .onboarding-gear { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (orientation: landscape) and (max-height: 520px) { .onboarding-panel { padding-block: 10px } .onboarding-panel h1 { margin: 8px 0 } .onboarding-actions { margin-top: 4px; padding-top: 4px } }

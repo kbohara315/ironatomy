@@ -20,18 +20,25 @@ export async function runOnboarding({ mode = 'first', state = {}, onCheckpoint =
   const previousFocus = document.activeElement
   const answers = { ...PROFILE_DEFAULTS, ...(mode === 'edit' ? state.profile || {} : state.draft?.answers || {}) }
   let current = mode === 'first' && state.draft?.step ? state.draft.step : 'body'
-  const overlay = document.createElement('div')
+  const overlay = document.createElement('dialog')
   overlay.className = 'onboarding-overlay'
-  overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', 'Training profile setup')
+  overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', 'Training profile setup')
   const panel = document.createElement('section'); panel.className = 'onboarding-panel'
-  overlay.append(panel); document.body.append(overlay)
-  // Keep keyboard and screen-reader focus inside the dialog; the app behind it stays inert until it closes.
-  const background = [...document.body.children].filter(el => el !== overlay && !el.inert)
-  background.forEach(el => { el.inert = true })
+  overlay.append(panel); document.body.append(overlay); overlay.showModal()
 
   return new Promise(resolve => {
     let done = false
-    const finish = value => { if (done) return; done = true; overlay.remove(); background.forEach(el => { el.inert = false }); previousFocus?.focus?.(); resolve(value) }
+    const finish = value => { if (done) return; done = true; overlay.close(); overlay.remove(); previousFocus?.focus?.(); resolve(value) }
+    // Tab past the last (or before the first) control would leave the page for the browser UI; wrap instead.
+    overlay.addEventListener('keydown', event => {
+      if (event.key !== 'Tab') return
+      const items = [...overlay.querySelectorAll('input, textarea, button')].filter(el => !el.disabled)
+      if (!items.length) return
+      const first = items[0], last = items.at(-1)
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === overlay.querySelector('h1'))) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    })
+    overlay.addEventListener('cancel', event => { event.preventDefault(); if (mode === 'edit') finish(null) })
     const render = () => {
       const index = steps.findIndex(step => step.id === current), step = steps[index]
       panel.replaceChildren()
@@ -42,7 +49,7 @@ export async function runOnboarding({ mode = 'first', state = {}, onCheckpoint =
       panel.append(top)
       const heading = document.createElement('h1'); heading.tabIndex = -1; heading.textContent = step.title; panel.append(heading)
       const errors = document.createElement('div'); errors.className = 'onboarding-errors'; errors.setAttribute('aria-live', 'polite'); errors.setAttribute('role', 'status'); panel.append(errors)
-      const content = document.createElement('div'); content.className = 'onboarding-content'; panel.append(content)
+      const content = document.createElement('div'); content.className = `onboarding-content${step.id === 'gear' ? ' onboarding-gear' : ''}`; panel.append(content)
       if (step.id === 'about') { const privacy = document.createElement('p'); privacy.className = 'onboarding-privacy'; privacy.textContent = 'Injury notes are stored unencrypted in this browser. You can delete them via Profile.'; content.append(privacy) }
       const field = (key, kind = 'number') => {
         const meta = PROFILE_FIELDS[key], wrap = document.createElement('label'); wrap.className = 'onboarding-field'; wrap.append(document.createTextNode(labels[key] || key))
