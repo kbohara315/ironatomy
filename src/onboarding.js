@@ -1,5 +1,5 @@
 import { PROFILE_FIELDS, PROFILE_DEFAULTS, validateProfile, STEP_ORDER } from './library.js'
-import { recommend } from './recommendations.js'
+import { buildPlan } from './recommendations.js'
 import { exercises } from './exercises.js'
 
 const steps = [
@@ -72,9 +72,9 @@ export async function runOnboarding({ mode = 'first', state = {}, onCheckpoint =
       if (step.kind === 'numbers') step.fields.forEach(key => field(key))
       if (step.kind === 'form') step.fields.forEach(key => field(key, key === 'injuries' ? 'text' : 'number'))
       if (step.kind === 'summary') {
-        const { profile } = validateProfile(answers), plan = recommend(profile, exercises)
+        const { profile } = validateProfile(answers), plan = buildPlan(profile, exercises)
         for (const key of Object.keys(profile)) { const row = document.createElement('p'); row.textContent = `${labels[key] || key}: ${Array.isArray(profile[key]) ? profile[key].join(', ') || 'None' : profile[key] ?? 'Not provided'} `; const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Edit'; edit.onclick = () => { current = ['days','minutes'].includes(key) ? 'schedule' : ['age','heightCm','weightKg','injuries'].includes(key) ? 'about' : key; render() }; row.append(edit); content.append(row) }
-        const preview = document.createElement('p'); preview.textContent = `Plan preview: ${plan.count} exercises · ${plan.sets} sets × ${plan.reps} reps · ${plan.restSeconds}s rest · ${plan.split.join(', ')}`; content.append(preview)
+        const preview = document.createElement('p'); const first = plan.days[0]; const names = first.exercises.slice(0, 3).map(item => exercises[item.id].name); preview.textContent = `Plan preview: ${plan.days.length} days · ${plan.days.map(day => Math.round(day.totalSeconds / 60)).join(', ')} minutes per session · ${names.join(', ')}${plan.warnings.length ? ` · ${plan.warnings.length} warning${plan.warnings.length === 1 ? '' : 's'}` : ''}`; content.append(preview)
       }
       const actions = document.createElement('footer'); actions.className = 'onboarding-actions'; panel.append(actions)
       const button = (text, fn, primary = false) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (primary) b.className = 'primary'; b.onclick = fn; actions.append(b) }

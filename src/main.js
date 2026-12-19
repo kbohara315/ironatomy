@@ -20,10 +20,12 @@ const saveState = state => {
   return ok
 }
 let saved = load()
+let completedFirstSetup = false
 if (saved.setup) {
   const { runOnboarding } = await import('./onboarding')
   const profile = await runOnboarding({ mode:'first', state:saved, onCheckpoint:draft => saveState({ ...saved, draft }) })
   if (profile) {
+    completedFirstSetup = true
     const area = recommend(profile, exercises).defaultArea ?? saved.area
     saved = { ...saved, profile, draft:null, body:profile.body, gear:profile.gear, area }
     saveState(saved)
@@ -47,6 +49,7 @@ const firstInArea = (name, equipmentFilter = saved.gear) => Object.values(groups
 let active = idFromHash(location.hash) ?? saved.recent.find(id => exercises[id].area === saved.area && (!saved.gear || exercises[id].equipment.includes(saved.gear))) ?? firstInArea(saved.area) ?? 'push_up'
 let viewer, model, body = saved.body, wantedBody = body, selected, area = exercises[active].area, tab = area, muscle = null, gear = saved.gear, recent = saved.recent, limit = PAGE, mode = 'muscular', wanted = mode
 let labels = true, loop = true, rate = 1, playing = false, demo = false, progress = 0, previous, frame, ids = []
+let planCache, planProfileKey, workout = null, planModule
 
 // Sheet height and snap points depend on the safe-area insets (read from a probe element).
 const probe = getComputedStyle($('#inset')), root = document.documentElement.style
@@ -191,6 +194,61 @@ areas.addEventListener('valuechange', e => {
   renderList()
 })
 const persist = () => saveState({ ...saved, body, area, gear, recent })
+async function getPlan(profile = saved.profile) {
+  const { buildPlan } = await import('./recommendations')
+  const key = JSON.stringify(profile)
+  if (key !== planProfileKey) {
+    planProfileKey = key
+    planCache = buildPlan(profile, exercises)
+  }
+  return planCache
+}
+async function showMyPlan() {
+  if (!saved.profile) {
+    await editProfile(false)
+    if (!saved.profile) return
+  }
+  planModule ??= await import('./plan')
+  const result = await planModule.openPlan({ plan: await getPlan(), profile: saved.profile })
+  if (result.type === 'view') choose(result.id)
+  else if (result.type === 'start') startWorkout(result.day)
+  else if (result.type === 'edit') await editProfile()
+}
+function paintWorkout() {
+  if (!workout) return
+  const item = workout.day.exercises[workout.index]
+  if (!item) {
+    $('#workout-title').textContent = 'Workout complete'
+    $('#workout-rx').textContent = 'Reopen My plan to choose another session.'
+    $('#workout-prev').disabled = !workout.index
+    $('#workout-next').textContent = 'My plan'
+    return
+  }
+  $('#workout-title').textContent = `${workout.index + 1} / ${workout.day.exercises.length} · ${exercises[item.id].name}`
+  $('#workout-rx').textContent = item.holdSeconds ? `${item.sets} x ${item.holdSeconds}s hold${item.perSide ? ' · per side' : ''}` : `${item.sets} x ${item.reps.join('-')} · rest ${item.restSeconds}s${item.perSide ? ' · per side' : ''}`
+  $('#workout-prev').disabled = workout.index === 0
+  $('#workout-next').textContent = 'Next'
+}
+function showWorkoutItem() {
+  const item = workout?.day.exercises[workout.index]
+  if (item) { pick(item.id); paintWorkout() }
+  else paintWorkout()
+}
+function startWorkout(dayIndex) {
+  const plan = planCache
+  if (!plan?.days[dayIndex]) return
+  workout = { day: plan.days[dayIndex], index: 0 }
+  $('#workout').hidden = false
+  showWorkoutItem()
+}
+$('#workout-prev').onclick = () => { if (workout?.index > 0) { workout.index--; showWorkoutItem() } }
+$('#workout-next').onclick = () => {
+  if (!workout) return
+  if (workout.index >= workout.day.exercises.length) { showMyPlan(); return }
+  workout.index++
+  showWorkoutItem()
+}
+$('#workout-exit').onclick = () => { workout = null; $('#workout').hidden = true }
 // select() toggles a selected muscle off, which also drops the filter.
 $('#muscle').onclick = () => { selected = muscle; select(muscle); areaButton().focus() }
 $('#equip').onclick = () => { setGear(''); areaButton().focus() }
@@ -254,6 +312,11 @@ addEventListener('popstate', () => {
   else if (id !== active && model) choose(id)
 })
 function step(direction) {
+  if (workout) {
+    if (direction < 0 && workout.index > 0) { workout.index--; showWorkoutItem() }
+    else if (direction > 0) { workout.index++; showWorkoutItem() }
+    return
+  }
   if (model && ids.length) pick(ids[ids.includes(active) ? (ids.indexOf(active) + direction + ids.length) % ids.length : 0], 'replace')
 }
 $('#prev').onclick = () => step(-1)
@@ -381,14 +444,15 @@ async function setBody(next) {
 bodies.addEventListener('valuechange', e => setBody(e.detail.value))
 $('#more').addEventListener('action', e => {
   const action = { in:() => viewer.zoom(1.25), out:() => viewer.zoom(.8), reset:() => { selected = null; reset() }, copy:copyLink, help:() => { $('#about').open = true } }[e.detail.value]
-  if (e.detail.value === 'profile') editProfile()
+  if (e.detail.value === 'plan') showMyPlan()
+  else if (e.detail.value === 'profile') editProfile()
   else if (e.detail.value === 'reset-profile') resetProfile()
   else action?.()
 })
-async function editProfile() {
+async function editProfile(openPlan = true) {
   const { runOnboarding } = await import('./onboarding')
   const profile = await runOnboarding({ mode:'edit', state:{ ...saved, profile:saved.profile ?? { body, gear } } }) // a migrated user has no profile yet: start from what they use now
-  if (profile) applyProfile(profile)
+  if (profile) { applyProfile(profile); if (openPlan && !idFromHash(location.hash)) showMyPlan() }
 }
 async function resetProfile() {
   if (!confirm('Reset your profile? Your recent exercises will be kept.')) return
@@ -396,9 +460,10 @@ async function resetProfile() {
   saveState(saved)
   const { runOnboarding } = await import('./onboarding')
   const profile = await runOnboarding({ mode:'first', state:saved, onCheckpoint:draft => { saved = { ...saved, draft }; persist() } })
-  if (profile) applyProfile(profile)
+  if (profile) { applyProfile(profile); if (!idFromHash(location.hash)) showMyPlan() }
 }
 function applyProfile(profile) {
+  planCache = null
   const nextArea = recommend(profile, exercises).defaultArea ?? area
   saved = { ...saved, profile, draft:null }
   gear = profile.gear
@@ -502,6 +567,7 @@ async function init() {
     bodies.value = body
     $('#prev').disabled = $('#next').disabled = !ids.length
     choose(active, !reduced, 'replace')
+    if (completedFirstSetup && !idFromHash(location.hash)) showMyPlan()
     saveOffline()
   } catch (error) {
     failed(error, 'Anatomy failed to load.')

@@ -10,6 +10,11 @@
 </head>
 <body>
   <main id="stage">
+    <div id="workout" hidden aria-label="Guided workout">
+      <strong id="workout-title" aria-live="polite"></strong>
+      <p id="workout-rx"></p>
+      <div><button id="workout-prev">Previous</button><button id="workout-next">Next</button><button id="workout-exit">Exit</button></div>
+    </div>
     <div id="viewport">
       <div id="ground"></div>
       <canvas tabindex="-1" aria-label="3D anatomy. Drag to rotate, pinch or scroll to zoom, and use two fingers or right-drag to pan. Tap a muscle to inspect it."></canvas>
@@ -35,6 +40,7 @@
           <ui-menu-separator></ui-menu-separator>
           <ui-menu-item value="copy">Copy link</ui-menu-item>
           <ui-menu-item value="help">Help and credits</ui-menu-item>
+          <ui-menu-item value="plan">My plan</ui-menu-item>
           <ui-menu-item value="profile">Profile</ui-menu-item>
           <ui-menu-item value="reset-profile">Reset profile</ui-menu-item>
         </ui-menu-content>

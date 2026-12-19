@@ -213,3 +213,13 @@ ui-toast-action button { padding: 0 12px; color: #ffb09c; font-weight: 700 }
 @media (max-width: 420px) { .onboarding-panel { padding: 14px 12px; border-radius: 18px } .onboarding-gear { grid-template-columns: 1fr } }
 @media (min-width: 600px) { .onboarding-gear { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 @media (orientation: landscape) and (max-height: 520px) { .onboarding-panel { padding-block: 10px } .onboarding-panel h1 { margin: 8px 0 } .onboarding-actions { margin-top: 4px; padding-top: 4px } }
+
+/* Workout bar */
+#workout { position: absolute; z-index: 2; left: 8px; right: 8px; bottom: calc(var(--inset, 0px) + env(safe-area-inset-bottom) + 8px); display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 2px 8px; max-width: 520px; margin-inline: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 14px; background: #fffffff2; box-shadow: var(--shadow); font-size: 12px; line-height: 1.25 }
+#workout[hidden] { display: none }
+#workout strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px }
+#workout p { grid-column: 1; margin: 0; color: var(--muted) }
+#workout > div { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 3px }
+#workout button { min-width: 44px; min-height: 44px; padding: 0 7px; border: 1px solid var(--line); border-radius: 10px; background: white; font-size: 12px; font-weight: 650 }
+#workout button:disabled { opacity: .45 }
+@media (max-width: 360px) { #workout { gap: 2px 4px; padding: 4px } #workout button { padding-inline: 4px; font-size: 11px } }
