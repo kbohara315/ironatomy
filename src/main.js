@@ -46,6 +46,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const PAGE = 40
 // Opens on the link, else a recent exercise, then the selected area's first exercise.
 const firstInArea = (name, equipmentFilter = saved.gear) => Object.values(groups[name] ?? {}).flat().find(id => !equipmentFilter || exercises[id].equipment.includes(equipmentFilter)) ?? Object.values(groups[name] ?? {}).flat()[0]
+const openedOnLink = !!idFromHash(location.hash) // choose() rewrites the hash, so remember the incoming link now
 let active = idFromHash(location.hash) ?? saved.recent.find(id => exercises[id].area === saved.area && (!saved.gear || exercises[id].equipment.includes(saved.gear))) ?? firstInArea(saved.area) ?? 'push_up'
 let viewer, model, body = saved.body, wantedBody = body, selected, area = exercises[active].area, tab = area, muscle = null, gear = saved.gear, recent = saved.recent, limit = PAGE, mode = 'muscular', wanted = mode
 let labels = true, loop = true, rate = 1, playing = false, demo = false, progress = 0, previous, frame, ids = []
@@ -225,13 +226,13 @@ function paintWorkout() {
     return
   }
   $('#workout-title').textContent = `${workout.index + 1} / ${workout.day.exercises.length} · ${exercises[item.id].name}`
-  $('#workout-rx').textContent = item.holdSeconds ? `${item.sets} x ${item.holdSeconds}s hold${item.perSide ? ' · per side' : ''}` : `${item.sets} x ${item.reps.join('-')} · rest ${item.restSeconds}s${item.perSide ? ' · per side' : ''}`
+  $('#workout-rx').textContent = item.holdSeconds ? `${item.sets} x ${item.holdSeconds}s hold · rest ${item.restSeconds}s${item.perSide ? ' · per side' : ''}` : `${item.sets} x ${item.reps.join('-')} · rest ${item.restSeconds}s${item.perSide ? ' · per side' : ''}`
   $('#workout-prev').disabled = workout.index === 0
   $('#workout-next').textContent = 'Next'
 }
 function showWorkoutItem() {
   const item = workout?.day.exercises[workout.index]
-  if (item) { pick(item.id); paintWorkout() }
+  if (item) { pick(item.id, 'replace'); paintWorkout() }
   else paintWorkout()
 }
 function startWorkout(dayIndex) {
@@ -452,7 +453,7 @@ $('#more').addEventListener('action', e => {
 async function editProfile(openPlan = true) {
   const { runOnboarding } = await import('./onboarding')
   const profile = await runOnboarding({ mode:'edit', state:{ ...saved, profile:saved.profile ?? { body, gear } } }) // a migrated user has no profile yet: start from what they use now
-  if (profile) { applyProfile(profile); if (openPlan && !idFromHash(location.hash)) showMyPlan() }
+  if (profile) { applyProfile(profile); if (openPlan) showMyPlan() }
 }
 async function resetProfile() {
   if (!confirm('Reset your profile? Your recent exercises will be kept.')) return
@@ -460,7 +461,7 @@ async function resetProfile() {
   saveState(saved)
   const { runOnboarding } = await import('./onboarding')
   const profile = await runOnboarding({ mode:'first', state:saved, onCheckpoint:draft => { saved = { ...saved, draft }; persist() } })
-  if (profile) { applyProfile(profile); if (!idFromHash(location.hash)) showMyPlan() }
+  if (profile) { applyProfile(profile); showMyPlan() }
 }
 function applyProfile(profile) {
   planCache = null
@@ -567,7 +568,7 @@ async function init() {
     bodies.value = body
     $('#prev').disabled = $('#next').disabled = !ids.length
     choose(active, !reduced, 'replace')
-    if (completedFirstSetup && !idFromHash(location.hash)) showMyPlan()
+    if (completedFirstSetup && !openedOnLink) showMyPlan()
     saveOffline()
   } catch (error) {
     failed(error, 'Anatomy failed to load.')

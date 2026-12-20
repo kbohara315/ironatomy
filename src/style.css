@@ -217,6 +217,8 @@ ui-toast-action button { padding: 0 12px; color: #ffb09c; font-weight: 700 }
 /* Workout bar */
 #workout { position: absolute; z-index: 2; left: 8px; right: 8px; bottom: calc(var(--inset, 0px) + env(safe-area-inset-bottom) + 8px); display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 2px 8px; max-width: 520px; margin-inline: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 14px; background: #fffffff2; box-shadow: var(--shadow); font-size: 12px; line-height: 1.25 }
 #workout[hidden] { display: none }
+/* The bar takes the camera buttons' place during a workout: stacking it above them covered the figure on short screens. Exit brings them back. */
+#stage:has(#workout:not([hidden])) #views { display: none }
 #workout strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px }
 #workout p { grid-column: 1; margin: 0; color: var(--muted) }
 #workout > div { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 3px }

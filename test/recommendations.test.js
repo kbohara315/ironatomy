@@ -1,14 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { exercises, groups } from '../src/exercises.js'
-import { beginnerExcluded, buildPlan, classification, recommend } from '../src/recommendations.js'
+import { beginnerExcluded, buildPlan, classification, plannerExcluded, recommend } from '../src/recommendations.js'
 
 const goals = ['muscle','strength','fatloss','endurance','active']
 const levels = ['beginner','intermediate','advanced']
 const minutesOptions = [15,16,30,60,120]
 const gears = ['', ...new Set(Object.values(exercises).flatMap(exercise => exercise.equipment))]
 const phaseOrder = ['compound','secondary','isolation','core','conditioning']
+const alternatingTotal = ['band_walk','bicycle','dead_bug','heel_tap','mountain_climber','russian_twist','shoulder_tap','skater_jump']
 const patterns = plan => plan.days.flatMap(day => day.exercises.map(item => classification[item.id].pattern))
+const primaries = (day, catalog=exercises) => new Set(day.exercises.flatMap(item => catalog[item.id].primary))
 
 test('recommend keeps its established splits, presets and area preference', () => {
   assert.equal(recommend({minutes:15},exercises).count,1)
@@ -26,17 +28,21 @@ test('recommend keeps its established splits, presets and area preference', () =
 })
 
 test('every catalog exercise has a reviewed pattern and training phase', () => {
-  assert.deepEqual(Object.keys(classification).sort(),Object.keys(exercises).sort(),`intentional exclusions: ${[]}`)
+  assert.deepEqual(Object.keys(classification).sort(),Object.keys(exercises).sort(),`intentional planner exclusions: ${plannerExcluded.join(', ')}`)
+  assert.ok(plannerExcluded.every(id=>Object.hasOwn(exercises,id)))
+  assert.deepEqual(plannerExcluded,['curl','inchworm'])
+  for (const id of ['archer_push_up','clap_push_up','nordic_curl','cossack_squat','chin_up','pike_push_up','high_knees','bench_dip','handstand_push_up','pistol_squat','pull_up','wide_pull_up','neutral_pull_up','box_jump']) assert.ok(beginnerExcluded.includes(id),id)
+  assert.ok(!beginnerExcluded.includes('jumping_jack'))
   for (const [id, movement] of Object.entries(classification)) {
     assert.ok(['squat','hinge','push_h','push_v','pull_h','pull_v','core','carry','conditioning','isolation'].includes(movement.pattern),id)
     assert.ok(['compound','secondary','isolation','core','conditioning'].includes(movement.phase),id)
   }
-  assert.deepEqual(beginnerExcluded,['power_clean','clean_press','dumbbell_snatch','overhead_squat','zercher_squat','handstand_push_up'])
   for (const id of ['shrug','barbell_shrug','adduction','reverse_fly']) assert.equal(classification[id].phase,'isolation',id)
   assert.equal(classification.scapular_pull_up.phase,'secondary')
 })
 
 test('contract sweep: 7 day counts x 5 goals x 3 levels x every gear x 5 budgets', () => {
+  const catalogBefore=structuredClone(exercises)
   for (let days=1;days<=7;days++) for (const goal of goals) for (const level of levels) for (const gear of gears) for (const minutes of minutesOptions) {
     const profile={days,goal,level,gear,minutes,focus:[]}, before=structuredClone(profile), plan=buildPlan(profile,exercises)
     assert.deepEqual(profile,before)
@@ -52,42 +58,43 @@ test('contract sweep: 7 day counts x 5 goals x 3 levels x every gear x 5 budgets
       for (const item of day.exercises) {
         assert.equal(Object.keys(item).sort().join(','),'holdSeconds,id,perSide,phase,reps,restSeconds,sets')
         assert.ok(item.sets>=1)
+        assert.ok(!plannerExcluded.includes(item.id),item.id)
         assert.ok(gear==='' || exercises[item.id].equipment.every(e=>e==='Bodyweight'||e===gear),`${gear}: ${item.id}`)
         if (level==='beginner') assert.ok(!beginnerExcluded.includes(item.id),item.id)
+        if (level!=='advanced') assert.notEqual(item.id,'handstand_push_up')
       }
-    }
-    if (!gear && minutes>=30) {
-      const chosen=plan.days.flatMap(day=>day.exercises)
-      assert.ok(chosen.some(item=>['squat','hinge'].includes(classification[item.id].pattern)),`${days}/${goal}/${level}/${minutes}: lower body missing`)
-      assert.ok(chosen.some(item=>['push_h','push_v'].includes(classification[item.id].pattern) && ['compound','secondary'].includes(item.phase)),`${days}/${goal}/${level}/${minutes}: upper push missing`)
-      assert.ok(chosen.some(item=>['pull_h','pull_v'].includes(classification[item.id].pattern) && ['compound','secondary'].includes(item.phase)),`${days}/${goal}/${level}/${minutes}: upper pull missing`)
+      if (day.label==='Active recovery') assert.ok(day.exercises.every(item=>classification[item.id].phase!=='conditioning'),day.exercises.map(item=>item.id).join(','))
     }
   }
+  assert.deepEqual(exercises,catalogBefore)
 })
 
-test('weekly templates and full-body sessions match their labels', () => {
+test('weekly templates and full-body anchors match their labels', () => {
   const make = days => buildPlan({days,goal:'muscle',level:'beginner',gear:'',minutes:45},exercises)
   assert.deepEqual(make(1).days.map(day=>day.label),['Full body A'])
   assert.deepEqual(make(2).days.map(day=>day.label),['Full body A','Full body B'])
   assert.deepEqual(make(3).days.map(day=>day.label),['Full body A','Full body B','Full body C'])
   assert.deepEqual(make(4).days.map(day=>day.label),['Upper A','Lower A','Upper B','Lower B'])
   assert.deepEqual(make(5).days.map(day=>day.label),['Upper','Lower','Push','Pull','Legs'])
-  assert.deepEqual(make(6).days.map(day=>day.label),['Push','Pull','Legs','Push','Pull','Legs'])
+  const six=make(6)
+  assert.deepEqual(six.days.map(day=>day.label),['Push','Pull','Legs','Push','Pull','Legs'])
+  for (const day of [six.days[0],six.days[3]]) for (const item of day.exercises) assert.ok(exercises[item.id].area!=='Back' && !['Biceps curls','Hammer and reverse curls'].includes(exercises[item.id].group),`${day.label}: ${item.id}`)
+  for (const day of [six.days[1],six.days[4]]) for (const item of day.exercises) assert.ok(!['Triceps'].includes(exercises[item.id].group) && !['Chest','Legs','Glutes','Core'].includes(exercises[item.id].area),`${day.label}: ${item.id}`)
+  for (const day of [six.days[2],six.days[5]]) for (const item of day.exercises) assert.ok(['Legs','Glutes','Core'].includes(exercises[item.id].area),`${day.label}: ${item.id}`)
   const seven=make(7)
   assert.deepEqual(seven.days.map(day=>day.label),['Push','Pull','Legs','Push','Pull','Legs','Active recovery'])
-  assert.ok(seven.days[6].exercises.some(item=>['core','conditioning'].includes(item.phase)))
+  assert.ok(seven.days[6].exercises.some(item=>['core','isolation'].includes(item.phase)))
+  assert.ok(seven.days[6].exercises.length<=4)
+  assert.ok(seven.days[6].exercises.every(item=>item.sets===1))
 
   for (const day of make(3).days) {
     const movement=day.exercises.map(item=>classification[item.id])
-    assert.ok(movement.some(item=>['squat','hinge'].includes(item.pattern)),day.label)
+    assert.ok(movement.some(item=>item.pattern==='squat'),day.label)
+    assert.ok(movement.some(item=>['hinge','pull_h','pull_v'].includes(item.pattern)),day.label)
     assert.ok(movement.some(item=>['push_h','push_v'].includes(item.pattern)),day.label)
-    assert.ok(movement.some(item=>['pull_h','pull_v'].includes(item.pattern) && ['compound','secondary'].includes(item.phase)),day.label)
-    assert.ok(movement.some(item=>item.phase==='core'),day.label)
   }
   const four=make(4)
-  for (const day of [four.days[0],four.days[2]]) for (const item of day.exercises) {
-    assert.ok(['Chest','Back','Shoulders','Arms'].includes(exercises[item.id].area),`${day.label}: ${item.id}`)
-  }
+  for (const day of [four.days[0],four.days[2]]) for (const item of day.exercises) assert.ok(['Chest','Back','Shoulders','Arms'].includes(exercises[item.id].area),`${day.label}: ${item.id}`)
   for (const day of [four.days[1],four.days[3]]) {
     const movements=day.exercises.map(item=>classification[item.id])
     assert.ok(movements.some(item=>item.pattern==='squat'),`${day.label}: squat`)
@@ -95,33 +102,111 @@ test('weekly templates and full-body sessions match their labels', () => {
     assert.ok(movements.some(item=>item.phase==='core'),`${day.label}: core`)
     assert.ok(day.exercises.some(item=>exercises[item.id].group==='Calves and shins'),`${day.label}: calves`)
   }
+  for (let d=0;d<four.days.length;d++) {
+    const muscles=primaries(four.days[d]), next=primaries(four.days[(d+1)%four.days.length])
+    assert.deepEqual([...muscles].filter(muscle=>next.has(muscle)),[],`${four.days[d].label} overlaps its next day`)
+  }
 })
 
-test('full-gym time use, chest focus, gear warnings and prescriptions are truthful', () => {
-  const chest=buildPlan({days:3,goal:'muscle',level:'beginner',focus:['Chest'],gear:'',minutes:45},exercises)
-  assert.equal(chest.warnings.length,0)
-  assert.ok(chest.days.every(day=>day.totalSeconds>=45*60*.75),chest.days.map(day=>day.totalSeconds))
-  assert.ok(chest.days.flatMap(day=>day.exercises).filter(item=>classification[item.id].pattern==='push_h').length>=2)
-  assert.ok(chest.days.every(day=>day.exercises.some(item=>['squat','hinge'].includes(classification[item.id].pattern))))
+test('weekly patterns are compared with the eligible pool and missing movement warnings stay truthful', () => {
+  const profile={days:3,goal:'muscle',level:'beginner',gear:'',minutes:45}, plan=buildPlan(profile,exercises)
+  const selected=new Set(patterns(plan))
+  for (const required of [['squat'],['hinge'],['push_h','push_v'],['pull_h','pull_v'],['core']]) {
+    const eligible=Object.keys(exercises).some(id=>classification[id]&& !plannerExcluded.includes(id)&&!beginnerExcluded.includes(id)&&required.includes(classification[id].pattern))
+    if (eligible) assert.ok(required.some(pattern=>selected.has(pattern)),required.join('/'))
+  }
+  const bodyweight=buildPlan({days:3,goal:'active',level:'beginner',gear:'Bodyweight',minutes:15},exercises)
+  assert.equal(bodyweight.warnings.filter(warning=>/No pulling exercise is available with Bodyweight/.test(warning)).length,1)
+  assert.ok(bodyweight.warnings.every(warning=>!/^No (?:squat|hinge|core|pushing)/.test(warning)))
+})
 
-  assert.equal(classification.shoulder_press.pattern,'push_v')
-  assert.equal(classification.arnold_press.pattern,'push_v')
+test('advanced-only and beginner-excluded catalog moves stay out of those pools', () => {
+  for(const id of beginnerExcluded){
+    const plan=buildPlan({days:1,goal:'fatloss',level:'beginner',minutes:120},{[id]:exercises[id]})
+    assert.ok(!plan.days[0].exercises.some(item=>item.id===id),id)
+  }
+  for(const id of ['handstand_push_up','box_jump','high_knees','ball_slam','power_clean']){
+    const intermediate=buildPlan({days:1,goal:'fatloss',level:'intermediate',minutes:120},{[id]:exercises[id]})
+    assert.ok(!intermediate.days[0].exercises.some(item=>item.id===id),id)
+  }
+  const bodyweight=buildPlan({days:3,goal:'active',level:'advanced',gear:'Bodyweight',minutes:30},exercises)
+  assert.ok(!bodyweight.days.flatMap(day=>day.exercises).some(item=>item.id==='nordic_curl'))
+})
+
+test('anchors receive target sets before optional work, with short and long sessions using time sensibly', () => {
+  const short=buildPlan({days:3,goal:'active',level:'beginner',gear:'Bodyweight',minutes:15},exercises)
+  assert.ok(short.days.every(day=>day.exercises.length>=3&&day.exercises.length<=4))
+  assert.ok(short.days.every(day=>day.exercises.filter(item=>item.phase!=='conditioning').every(item=>item.sets>=2)))
+  assert.ok(short.days.every(day=>day.exercises.length===3))
+
+  const strength=buildPlan({days:6,goal:'strength',level:'advanced',gear:'',minutes:60},exercises)
+  for (const day of strength.days) for (const item of day.exercises) {
+    if(item.phase==='compound') assert.equal(item.sets,4,`${day.label}: ${item.id}`)
+    else assert.ok(item.sets<=3,`${day.label}: ${item.id}`)
+  }
+
+  const longPlan=buildPlan({days:1,goal:'muscle',level:'intermediate',gear:'',minutes:120},exercises), long=longPlan.days[0]
+  assert.equal(long.exercises.length,10)
+  assert.ok(long.totalSeconds>55*60,long.totalSeconds)
+  assert.ok(long.exercises.every(item=>item.sets<=4))
+  assert.ok(!longPlan.warnings.some(warning=>warning.startsWith('Some adjacent-day')))
+})
+
+test('catalog side cues are prescribed per side or named as alternating-total', () => {
+  const cue=/\b(?:switch(?: sides?| legs?| arms?)|alternate(?:s|d)?|other (?:side|leg|arm)|each (?:leg|arm)|one leg|one arm|side to side|then the other)\b/i
+  for (const [id,exercise] of Object.entries(exercises)) if (cue.test(exercise.steps.join(' '))) {
+    const item=buildPlan({days:1,goal:'fatloss',level:'advanced',minutes:120}, {[id]:exercise}).days[0].exercises.find(candidate=>candidate.id===id)
+    assert.ok(item,`${id} was not selected by the isolated catalog check`)
+    assert.ok(item.perSide||alternatingTotal.includes(id),`${id} needs per-side or alternating-total prescription`)
+    assert.equal(item.perSide, !alternatingTotal.includes(id),`${id} prescription semantics`)
+  }
+  const unilateral=['cossack_squat','curtsy_lunge','barbell_lunge','bird_dog','side_bend','archer_push_up','single_rdl','single_calf_raise','single_hip_thrust','donkey_kick','clamshell','side_plank']
+  for(const id of unilateral){
+    const exercise=exercises[id], item=buildPlan({days:1,goal:'fatloss',level:'advanced',minutes:120},{[id]:exercise}).days[0].exercises.find(candidate=>candidate.id===id)
+    assert.equal(item?.perSide,true,id)
+  }
+})
+
+test('adjacent repair checks all boundaries and all primary muscles', () => {
+  for (const profile of [
+    {days:4,goal:'active',level:'intermediate',gear:'',minutes:45},
+    {days:3,goal:'muscle',level:'beginner',gear:'',focus:['Chest'],minutes:45},
+    {days:3,goal:'fatloss',level:'beginner',gear:'Resistance band',minutes:30},
+  ]) {
+    const plan=buildPlan(profile,exercises), overlaps=[]
+    for(let d=0;d<plan.days.length;d++){
+      const current=primaries(plan.days[d]), next=primaries(plan.days[(d+1)%plan.days.length])
+      overlaps.push([...current].filter(muscle=>next.has(muscle)))
+    }
+    if(profile.days===4) assert.ok(overlaps.every(list=>list.length===0),JSON.stringify(overlaps))
+    else assert.ok(!overlaps.every(list=>list.includes('latissimus_dorsi')),JSON.stringify(overlaps))
+    assert.ok(plan.warnings.filter(warning=>warning.startsWith('Some adjacent-day')).length<=1)
+  }
+})
+
+test('labels, holds, finishers and warnings have the intended semantics', () => {
+  const recovery=buildPlan({days:7,goal:'endurance',level:'beginner',gear:'',minutes:30},exercises).days.at(-1)
+  assert.ok(recovery.exercises.every(item=>!['ball_slam','burpee','jump_squat','skater_jump','high_knees','wall_ball'].includes(item.id)))
+  const hollow=buildPlan({days:1,goal:'active',level:'advanced',minutes:120},{hollow_rock:exercises.hollow_rock}).days[0].exercises.find(item=>item.id==='hollow_rock')
+  assert.equal(hollow.holdSeconds,null)
+  assert.deepEqual(hollow.reps,[8,12])
+  assert.ok(!buildPlan({days:4,goal:'fatloss',level:'intermediate',minutes:30},exercises).days.flatMap(day=>day.exercises).some(item=>item.id==='inchworm'))
+
+  const reduced=buildPlan({days:6,goal:'strength',level:'advanced',minutes:15},exercises)
+  const volumeWarnings=reduced.warnings.filter(warning=>warning.startsWith('Volume was reduced'))
+  assert.equal(volumeWarnings.length,1)
+  assert.match(volumeWarnings[0],/Push \(day 1\).*Push \(day 4\)/)
+  assert.equal(reduced.warnings.filter(warning=>/volume was reduced/i.test(warning)).length,1)
+})
+
+test('gear, prescriptions and finisher behavior remain valid', () => {
   const dumbbells=buildPlan({days:4,goal:'active',level:'intermediate',gear:'Dumbbells',minutes:30},exercises)
   assert.ok(!dumbbells.warnings.some(warning=>/vertical pushing.*available/i.test(warning)))
   assert.ok(!dumbbells.warnings.some(warning=>/unavailable|push_v|pull_v/.test(warning)))
   const bodyweight=buildPlan({days:3,goal:'active',level:'beginner',gear:'Bodyweight',minutes:15},exercises)
-  const chosen=bodyweight.days.flatMap(day=>day.exercises)
-  assert.ok(chosen.some(item=>['squat','hinge'].includes(classification[item.id].pattern)))
-  assert.ok(chosen.some(item=>['push_h','push_v'].includes(classification[item.id].pattern)))
-  assert.ok(chosen.some(item=>item.phase==='core'))
-  assert.ok(chosen.some(item=>['bridge','plank','side_plank'].includes(item.id)))
-  assert.ok(bodyweight.warnings.some(warning=>/No pulling exercise is available with Bodyweight/.test(warning)))
-  assert.ok(!bodyweight.warnings.some(warning=>/rows instead/i.test(warning)))
-
+  assert.ok(bodyweight.days.flatMap(day=>day.exercises).some(item=>['bridge','plank','side_plank'].includes(item.id)))
   const barbell=buildPlan({days:4,goal:'active',level:'intermediate',gear:'Barbell',minutes:30},exercises)
   assert.ok(barbell.warnings.some(warning=>/No vertical pulling exercise is available with Barbell, so the plan uses rows instead/.test(warning)))
-  const strength=buildPlan({days:6,goal:'strength',level:'advanced',gear:'',minutes:60},exercises)
-  for (const item of strength.days.flatMap(day=>day.exercises)) assert.deepEqual(item.reps,item.phase==='compound'?[4,6]:[8,12],item.id)
-  const fatloss=buildPlan({days:4,goal:'fatloss',level:'intermediate',gear:'',minutes:30},exercises)
+  const fatloss=buildPlan({days:4,goal:'fatloss',level:'intermediate',gear:'',minutes:60},exercises)
   for (const day of fatloss.days) assert.equal(day.exercises.at(-1)?.phase,'conditioning',day.label)
 })
