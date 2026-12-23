@@ -229,7 +229,7 @@ export function createViewer(select: (id: string | undefined) => void, viewChang
     queued = true
     requestAnimationFrame(()=>{
       queued = false
-      if (!canvas.matches(':hover')) return
+      if (animating || !canvas.matches(':hover')) return // each frame would redraw the picking image, for a hover nobody can read
       const e = latest
       const id = pick(e)
       if (!id) return clearHover()
@@ -293,6 +293,7 @@ export function createViewer(select: (id: string | undefined) => void, viewChang
     playback(on: boolean) {
       if (on === animating) return
       animating = on
+      if (on) clearHover()
       if (!phone.matches) return
       resize()
       renderer.render(scene,camera) // this runs after the frame's draw, which the resize just cleared

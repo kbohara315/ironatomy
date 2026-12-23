@@ -1,6 +1,6 @@
 # Ironatomy
 
-A static Three.js anatomy and exercise viewer. Run `npm ci` and `npm run dev` with Node.js 22.18 or newer, which runs the TypeScript tools and tests directly. Use `npm test` to check the meshes and motion tracks and `npm run typecheck` to type-check the code. Use `npm run build` to produce the static site in `dist/` and `npm run preview` to serve that build locally. Pull requests and pushes to `main` are tested, built and smoke-checked (`npm run smoke`, needs Chrome) by `.github/workflows/pages.yml`; only `main` is deployed to GitHub Pages; asset paths are relative so the site works from a sub-path.
+A static Three.js anatomy and exercise viewer. Run `npm ci` and `npm run dev` with Node.js 22.18 or newer, which runs the TypeScript tools and tests directly. Use `npm test` to check the meshes and motion tracks and `npm run typecheck` to type-check the code. Use `npm run build` to produce the static site in `dist/` and `npm run preview` to serve that build locally. Pull requests and pushes to `main` are tested, built and smoke-checked (`npm run smoke`, needs Chrome) by `.github/workflows/pages.yml`; only `main` is deployed to GitHub Pages; asset paths are relative so the site works from a sub-path. Smoke covers setup, playback, workouts, offline start, controls used during loading and blocked storage.
 
 The browser needs WebGL 2. All meshes, exercise tracks, thumbnails and fonts are local. The viewer renders on demand while idle.
 
