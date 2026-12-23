@@ -9,11 +9,20 @@ const fresh = (url: string) => new Request(url, { cache:'no-cache' })
 
 worker.addEventListener('install', event => event.waitUntil(caches.open(cacheName).then(async cache => {
   await cache.addAll(files.map(fresh))
-  // Refetch the models and pictures already seen, or an update would lose them for offline use. A miss is not fatal.
+  // Refetch the models and pictures already seen, or an update would lose them for offline use. A miss is not fatal: the old
+  // copy is kept unless the file is gone, so an older model may pair with newer code until the next update.
   for (const key of await caches.keys()) {
     if (!key.startsWith('ironatomy-') || key === cacheName) continue
-    const seen = (await (await caches.open(key)).keys()).filter(({ url }) => /\/(models|thumbs)\//.test(url))
-    await Promise.all(seen.map(({ url }) => cache.add(fresh(url)).catch(() => {})))
+    const old = await caches.open(key)
+    const seen = (await old.keys()).filter(({ url }) => /\/(models|thumbs)\//.test(url))
+    await Promise.all(seen.map(async ({ url }) => {
+      const response = await fetch(fresh(url)).catch(() => null)
+      if (response?.status === 404 || response?.status === 410) return
+      // A download can also break off while it is being stored.
+      if (response?.status === 200 && await cache.put(url, response).then(() => true, () => false)) return
+      const kept = await old.match(url, { ignoreVary:true })
+      if (kept) await cache.put(url, kept)
+    }).map(done => done.catch(() => {})))
   }
 })))
 

@@ -187,7 +187,7 @@ export function createViewer(select: (id: string | undefined) => void, viewChang
     invalidate(false)
   }
   function pick(e: MouseEvent) {
-    if (!model) return
+    if (!model || renderer.getContext().isContextLost()) return
     const rect = canvas.getBoundingClientRect()
     const x = Math.floor(e.clientX-rect.left), y = Math.floor(e.clientY-rect.top)
     if (x<0 || y<0 || x>=width || y>=height) return
@@ -293,7 +293,9 @@ export function createViewer(select: (id: string | undefined) => void, viewChang
     playback(on: boolean) {
       if (on === animating) return
       animating = on
-      if (phone.matches) resize()
+      if (!phone.matches) return
+      resize()
+      renderer.render(scene,camera) // this runs after the frame's draw, which the resize just cleared
     },
     pose(clip: Clip | null | undefined,t: number) {
       model?.pose(clip,t)
@@ -313,6 +315,11 @@ export function createViewer(select: (id: string | undefined) => void, viewChang
       if (bottomInset === px) return
       bottomInset = px
       reframe()
+    },
+    // three rebuilds its own GPU state on restore; the picking buffer and the canvas are ours to redraw.
+    restored() {
+      clearHover()
+      invalidate()
     },
     view, labels,
   }

@@ -41,7 +41,7 @@ export function validateProfile(answers: unknown) {
   return { profile, errors }
 }
 
-const MAX_HISTORY = 100, WORKOUT_TTL = 12 * 3600000, DAY = 86400000
+const MAX_HISTORY = 100, WORKOUT_TTL = 12 * 3600000
 const object = (value: unknown): value is Record<string, unknown> => (value && typeof value === 'object' && !Array.isArray(value)) as boolean
 const whole = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max
 const text = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 80
@@ -54,10 +54,13 @@ function cleanWorkout(w: unknown): Workout | null {
   if (!Array.isArray(list) || !list.length || list.length > 50 || !list.every(item)) return null
   if (!whole(index,0,list.length) || !whole(set,0,(list[index] ?? list.at(-1)!).sets)) return null
   if (done !== undefined && !whole(done,0,1000)) return null
-  if (!Number.isFinite(startedAt) || (startedAt as number) - now > 60000) return null
-  if (restEndsAt !== null && !(Number.isFinite(restEndsAt) && (restEndsAt as number) > 0 && (restEndsAt as number) - now <= DAY)) return null
+  if (!Number.isFinite(startedAt)) return null
+  if (restEndsAt !== null && !(Number.isFinite(restEndsAt) && (restEndsAt as number) > 0)) return null
   const exercisesList: WorkoutItem[] = list.map(({ id, sets, reps, holdSeconds, perSide, restSeconds, logged }) => ({ id, sets, reps: reps && [...reps], holdSeconds, perSide, restSeconds, ...(logged !== undefined && { logged }) }))
-  return { day, label, exercises:exercisesList, index, set, ...(done !== undefined && { done }), restEndsAt: restEndsAt as number | null, startedAt: startedAt as number }
+  // A clock set back must not lose the session: no start in the future, no rest longer than the item's own.
+  const rest = restEndsAt === null ? null : Math.min(restEndsAt as number, now + (list[index] ?? list.at(-1)!).restSeconds * 1000)
+  const logged = () => list.reduce((sum, x, i) => sum + (i === index ? set : x.logged ?? 0), 0)
+  return { day, label, exercises:exercisesList, index, set, done: done ?? logged(), restEndsAt:rest, startedAt:Math.min(startedAt as number, now) }
 }
 // Newest first, one entry per `at`; the first copy wins.
 function cleanHistory(list: unknown): HistoryEntry[] {
@@ -113,9 +116,10 @@ export function save(state: Partial<Pick<SavedState, 'body' | 'area' | 'gear' | 
   if (state?.readOnly || !storage) return false
   // Another tab may have logged workouts since we loaded: keep its history.
   // shortcut: merge-only, so deleting history would need its own path here.
-  let stored: unknown
-  try { stored = JSON.parse(storage.getItem(KEY) as string)?.history } catch {}
-  const history = cleanHistory([state.history, stored].flatMap(list => Array.isArray(list) ? list : []))
+  let stored: Record<string, unknown> | null | undefined
+  try { stored = JSON.parse(storage.getItem(KEY) as string) } catch {}
+  if (Number.isInteger(stored?.version) && (stored!.version as number) > 1) return false // a newer app wrote it since we loaded
+  const history = cleanHistory([state.history, stored?.history].flatMap(list => Array.isArray(list) ? list : []))
   const value = JSON.stringify({ version:1, body:state.body === 'female' ? 'female' : 'male', area:Object.hasOwn(groups,state.area as string) ? state.area : null,
     gear:equipment.includes(state.gear as string) ? state.gear : '', recent:clean(state).recent, profile:state.profile ?? null, draft:state.draft ?? null,
     workout:cleanWorkout(state.workout), history })
