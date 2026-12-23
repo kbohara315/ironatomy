@@ -15,10 +15,11 @@ import { equipment, idFromHash, load, remember, save, sections } from './library
 import { buildPlan, recommend } from './recommendations.ts'
 import { endRest, historyEntry, isComplete, logSet, move, startWorkout, tick as tickWorkout } from './workout.ts'
 import type { Body, CameraView, Layer, Plan, Profile, SavedState, Workout } from './types.ts'
-let saveFailureShown = false
+let saveFailureShown = false, saveFailureToast: string | undefined
 const saveState = (state: SavedState) => {
   const ok = save(state)
-  if (!ok && !saveFailureShown) toast('Changes could not be saved in this browser.')
+  if (!ok && !saveFailureShown) saveFailureToast = toast('Changes could not be saved in this browser.', { duration: Infinity })
+  else if (ok && saveFailureShown) toast.dismiss(saveFailureToast) // guarded: dismiss(undefined) closes every toast
   saveFailureShown = !ok
   return ok
 }
@@ -225,8 +226,13 @@ areas.addEventListener('valuechange', e => {
 // Pass what this call changes. Another tab's change can still be queued behind the tap that led here, so the rest of the shared
 // record comes from storage. saved.body is the preference, not necessarily the body shown.
 function persist(own: Partial<SavedState> = {}) {
-  const { workout, profile, draft, gear:storedGear, body, setup, readOnly } = load()
+  const { workout, history:logged, profile, draft, gear:storedGear, body, setup, readOnly } = load()
   const shared = saveFailureShown || readOnly || setup === 'first' ? {} : { workout, profile, draft, gear:storedGear, body } // else storage lags behind this tab, or is empty
+  // load() drops an abandoned workout and keeps its sets only in the history it returns, so take both before saving.
+  if (!('workout' in own) && 'workout' in shared && saved.workout && !workout) {
+    saved = { ...saved, workout:null, history:logged }
+    paintWorkout()
+  }
   return saveState({ ...saved, area, gear, recent, ...shared, ...own })
 }
 function getPlan(profile: Profile) {
@@ -317,7 +323,8 @@ function setWorkout(next: Workout | null, auto = false) {
   const ended = (before && !isComplete(before) && (next?.startedAt !== before.startedAt ? before : isComplete(next!) ? next : null)) as Workout | null // false acts as null below
   if (ended?.done) history = [historyEntry(ended, Date.now()), ...history].slice(0, 100)
   saved = { ...saved, workout:next, history }
-  persist({ workout:next })
+  const failing = saveFailureShown
+  if (!persist({ workout:next }) && failing && ended?.done) toast('This workout could not be saved.')
   if (model && workoutId(next) && (next!.startedAt !== before?.startedAt || next!.index !== before!.index)) pick(next!.exercises[next!.index].id, 'replace', !(auto && reduced))
   paintWorkout()
 }
@@ -406,7 +413,7 @@ $('#muscle').onclick = () => { selected = muscle; select(muscle); areaButton().f
 $('#equip').onclick = () => { setGear(''); areaButton().focus() }
 results.onclick = e => {
   const card = (e.target as Element).closest<HTMLElement>('.exercise-card')
-  if (card && model) pick(card.dataset.id!, 'push')
+  if (card) onceLoaded(() => pick(card.dataset.id!, 'push'))
 }
 
 // Equipment: remembered, and applies to areas, muscles and search.
@@ -577,7 +584,9 @@ layers.addEventListener('valuechange', e => setMode(e.detail.value as Layer))
 // Each body downloads once, on first use, and stays in memory. The last choice wins; a failed one leaves the current body on screen.
 const models: Partial<Record<Body, ReturnType<typeof loadModel>>> = {}
 const getModel = (name: Body) => models[name] ??= loadModel(undefined, name).catch(error => { delete models[name]; throw error })
+let bodyToast: string | undefined
 async function setBody(next: Body) {
+  if (bodyToast) toast.dismiss(bodyToast)
   wantedBody = bodies.value = next
   try {
     const target = await getModel(next)
@@ -597,7 +606,7 @@ async function setBody(next: Body) {
     console.error(error)
     if (wantedBody !== next) return
     wantedBody = bodies.value = body
-    toast(`The ${next} body failed to load.`, { action: { label: 'Retry', onAction: () => setBody(next) } })
+    bodyToast = toast(`The ${next} body failed to load.`, { duration: Infinity, action: { label: 'Retry', onAction: () => setBody(next) } })
   }
 }
 bodies.addEventListener('valuechange', e => setBody(e.detail.value as Body))
@@ -653,9 +662,11 @@ $('#find').onclick = () => {
 }
 box.addEventListener('querychange', e => fill(e.detail.value))
 box.addEventListener('valuechange', e => {
-  if (!e.detail.value || !model) return
-  pick(e.detail.value as string, 'push')
-  play.focus() // also puts the phone keyboard away
+  if (!e.detail.value) return
+  onceLoaded(() => {
+    pick(e.detail.value as string, 'push')
+    play.focus() // also puts the phone keyboard away
+  })
   setTimeout(() => box.api.clear()) // the combobox writes the chosen name after this event
 })
 fill()
@@ -708,6 +719,10 @@ async function init() {
   } catch (error) {
     return failed(error, 'Unable to start 3D. Enable WebGL 2 and reload.')
   }
+  // These controls work while the imports load, before their listeners exist.
+  loop = $<UI['ui-toggle']>('#loop').pressed === true
+  labels = $('[value=labels]').getAttribute('aria-checked') !== 'false'
+  viewer.pan($('[value=pan]').getAttribute('aria-checked') === 'true')
   // Added after createViewer, so three.js has restored its GPU state before the redraw.
   $('canvas').addEventListener('webglcontextrestored', () => {
     toast.dismiss(lost)
@@ -741,11 +756,26 @@ $('canvas').addEventListener('webglcontextlost', () => {
 init()
 
 // Saves the app for offline use once it has loaded. The first pictures were fetched before that, so ask for them again.
-function saveOffline() {
-  if (!import.meta.env.PROD || !navigator.serviceWorker) return
-  navigator.serviceWorker.oncontrollerchange = () => {
-    for (const { src, naturalWidth } of results.querySelectorAll('img')) if (naturalWidth) fetch(src).catch(() => {})
-    for (const { name } of performance.getEntriesByType('resource')) if (/\/models\/[\w-]+\.glb$/.test(name)) fetch(name).catch(() => {}) // models are no longer precached
+// Blocked site data makes these APIs throw; none of it may reach the caller.
+async function saveOffline() {
+  if (!import.meta.env.PROD) return
+  try {
+    const worker = navigator.serviceWorker
+    if (!worker) return
+    worker.oncontrollerchange = () => {
+      for (const { src, naturalWidth } of results.querySelectorAll('img')) if (naturalWidth) fetch(src).catch(() => {})
+      for (const { name } of performance.getEntriesByType('resource')) if (/\/models\/[\w-]+\.glb$/.test(name)) fetch(name).catch(() => {}) // models are no longer precached
+    }
+    // A first visit may end before the worker takes over. Its install copies models from any ironatomy- cache.
+    if (!worker.controller) try {
+      const seen = new Set(performance.getEntriesByType('resource').map(entry => entry.name).filter(name => /\/models\/[\w-]+\.glb$/.test(name)))
+      const cache = await caches.open('ironatomy-first')
+      await Promise.all([...seen].map(url => cache.add(url).catch(console.warn))) // one by one: a model that failed must not drop the rest
+    } catch (error) {
+      console.warn(error)
+    }
+    await worker.register('./sw.js')
+  } catch (error) {
+    console.warn(error)
   }
-  navigator.serviceWorker.register('./sw.js').catch(console.warn)
 }

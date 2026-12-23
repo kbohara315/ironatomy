@@ -78,8 +78,11 @@ const clean = (saved: unknown): Pick<SavedState, 'body' | 'area' | 'gear' | 'rec
     gear: equipment.includes(gear as string) ? gear as string : '', recent: Array.isArray(recent) ? [...new Set(recent.filter(known))].slice(0,MAX_RECENT) : [] }
 }
 
+// With site data blocked, merely reading the property throws.
+const localStore = (): Storage | undefined => { try { return globalThis.localStorage } catch { return undefined } }
+
 // Storage can be blocked, empty or hold anything; keep only what is valid.
-export function load(storage: Pick<Storage, 'getItem'> = globalThis.localStorage): SavedState {
+export function load(storage: Pick<Storage, 'getItem'> | undefined = localStore()): SavedState {
   let saved: Record<string, unknown> | undefined, raw: string | null | undefined
   try { raw = storage?.getItem(KEY); saved = JSON.parse(raw as string) } catch {}
   const base = clean(saved), state: SavedState = { ...base, version:1, workout:null, history:[], profile:null, draft:null, setup:'first', readOnly:false }
@@ -92,11 +95,14 @@ export function load(storage: Pick<Storage, 'getItem'> = globalThis.localStorage
   }
   state.workout = cleanWorkout(saved.workout)
   state.history = cleanHistory(saved.history)
-  const old = state.workout
-  if (old && Date.now() - old.startedAt > WORKOUT_TTL) { // abandoned: too old to resume, but its logged sets still count
-    state.workout = null
-    if (old.done && old.index < old.exercises.length) state.history = cleanHistory([{ day:old.day, label:old.label, at:old.startedAt, seconds:0, sets:old.done }, ...state.history])
-  }
+  const old = state.workout, stale = !!old && Date.now() - old.startedAt > WORKOUT_TTL
+  if (stale) state.workout = null
+  // Abandoned (too old to resume) or no longer readable: its logged sets still count.
+  const lost: unknown = stale ? old : old ? null : saved.workout
+  if (object(lost) && whole(lost.day,0,6) && typeof lost.label === 'string' && lost.label && whole(lost.done,1,1000)
+    && typeof lost.startedAt === 'number' && Number.isFinite(lost.startedAt) && lost.startedAt > 0
+    && Array.isArray(lost.exercises) && typeof lost.index === 'number' && lost.index < lost.exercises.length)
+    state.history = cleanHistory([{ day:lost.day, label:lost.label.slice(0,80), at:Math.round(Math.min(lost.startedAt, Date.now())), seconds:0, sets:lost.done }, ...state.history])
   state.profile = saved.profile == null ? null : validateProfile(saved.profile).profile
   const draft = saved.draft as Record<string, unknown> | null | undefined
   state.draft = draft && typeof draft === 'object' && !Array.isArray(draft)
@@ -112,7 +118,7 @@ export function load(storage: Pick<Storage, 'getItem'> = globalThis.localStorage
   }
   return state
 }
-export function save(state: Partial<Pick<SavedState, 'body' | 'area' | 'gear' | 'recent' | 'readOnly' | 'history' | 'profile' | 'draft' | 'workout'>>, storage: Pick<Storage, 'getItem' | 'setItem'> = globalThis.localStorage) {
+export function save(state: Partial<Pick<SavedState, 'body' | 'area' | 'gear' | 'recent' | 'readOnly' | 'history' | 'profile' | 'draft' | 'workout'>>, storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = localStore()) {
   if (state?.readOnly || !storage) return false
   // Another tab may have logged workouts since we loaded: keep its history.
   // shortcut: merge-only, so deleting history would need its own path here.

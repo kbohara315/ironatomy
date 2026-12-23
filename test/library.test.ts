@@ -177,3 +177,34 @@ test('a tab loaded before a newer version wrote the record does not overwrite it
   assert.equal(save(state, storage), false)
   assert.equal(storage.getItem(), '{"version":2}')
 })
+
+test('blocked site data, where reading localStorage throws, still gives a usable app', () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError') } })
+  try {
+    const state = load()
+    assert.deepEqual([state.setup, state.readOnly, state.workout, state.history], ['first', false, null, []])
+    assert.equal(save({}), false)
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  }
+})
+
+test('one invalid item does not erase the logged sets of a running workout', () => {
+  const workout = session(), [first, second] = workout.exercises
+  for (const bad of [{ exercises:[first, { ...second, id:'gone' }] }, { exercises:[first, { ...second, sets:21 }] }, { label:'x'.repeat(81) }]) {
+    const broken = { ...workout, ...bad }, storage = memory(JSON.stringify({ version:1, workout:broken }))
+    const expected = [{ day:0, label:broken.label.slice(0,80), at:workout.startedAt, seconds:0, sets:4 }]
+    const state = load(storage)
+    assert.equal(state.workout, null)
+    assert.deepEqual(state.history, expected)
+    assert.deepEqual(load(storage).history, expected)
+    save(state, storage)
+    assert.deepEqual(load(storage).history, expected)
+  }
+  const gone = { ...workout, exercises:[first, { ...second, id:'gone' }] }
+  for (const none of [{ ...workout, index:2, set:0 }, { ...gone, index:2 }, { ...gone, done:0 }, { ...gone, done:1.5 }, { ...gone, day:7 },
+    { ...gone, label:'' }, { ...gone, startedAt:-1 }, { ...gone, exercises:'x' }, { ...gone, index:'0' }, 5, 'x', [], {}, null])
+    assert.deepEqual(load(memory(JSON.stringify({ version:1, workout:none }))).history, [], JSON.stringify(none))
+})
