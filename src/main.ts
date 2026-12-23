@@ -12,33 +12,43 @@ import { createElement, Play, Pause, SkipBack, SkipForward, Repeat, Ellipsis, Se
 import { muscles, names } from './catalog.ts'
 import { exercises, groups, searchScore } from './exercises.ts'
 import { equipment, idFromHash, load, remember, save, sections } from './library.ts'
-import { recommend } from './recommendations.ts'
+import { buildPlan, recommend } from './recommendations.ts'
 import { endRest, historyEntry, isComplete, logSet, move, startWorkout, tick as tickWorkout } from './workout.ts'
 import type { Body, CameraView, Layer, Plan, Profile, SavedState, Workout } from './types.ts'
 let saveFailureShown = false
 const saveState = (state: SavedState) => {
   const ok = save(state)
-  if (!ok && !saveFailureShown) { saveFailureShown = true; toast('Changes could not be saved in this browser.') }
+  if (!ok && !saveFailureShown) toast('Changes could not be saved in this browser.')
+  saveFailureShown = !ok
   return ok
 }
+const $ = <E extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<E>(selector)!
+// The app cannot start without these imports; a promise that never settles stops the module here.
+const halt = (text: string) => (error: unknown) => { failed(error, text); return new Promise<never>(() => {}) }
+// Another tab may write while the imports below load, before the storage listener exists.
+let missed = false
+const miss = (e: StorageEvent) => { if (e.key === 'ironatomy') missed = true }
+addEventListener('storage', miss)
 let saved = load()
 let completedFirstSetup = false
 // Fetched while the wizard is up, so the app opens promptly after it; a failure still surfaces at the await below.
 const lazy = Promise.all([import('./clips/index.ts'), import('./model.ts'), import('./viewer.ts')])
 lazy.catch(() => {})
 if (saved.setup) {
-  const { runOnboarding } = await import('./onboarding.ts')
-  const profile = await runOnboarding({ mode:'first', state:saved, onCheckpoint:draft => saveState({ ...saved, draft }) })
+  const { runOnboarding } = await import('./onboarding.ts').catch(halt('Setup failed to load.'))
+  const profile = await runOnboarding({ mode:'first', state:saved, onCheckpoint:draft => saveState({ ...load(), draft }) })
   if (profile) {
     completedFirstSetup = true
-    const area = recommend(profile, exercises).defaultArea ?? saved.area
-    saved = { ...saved, profile, draft:null, body:profile.body, gear:profile.gear, area }
+    const fresh = load() // other tabs may have written while the wizard was open
+    const area = recommend(profile, exercises).defaultArea ?? fresh.area
+    saved = { ...fresh, profile, draft:null, body:profile.body, gear:profile.gear, area }
     saveState(saved)
   }
 }
-const [{ clips }, { loadModel }, { createViewer }] = await lazy
+const [{ clips }, { loadModel }, { createViewer }] = await lazy.catch(halt('Anatomy failed to load.'))
+removeEventListener('storage', miss)
+if (missed) saved = { ...saved, ...fromStorage() }
 
-const $ = <E extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<E>(selector)!
 const icons = { play:Play, prev:SkipBack, next:SkipForward, repeat:Repeat, more:Ellipsis, search:Search, close:X, down:ChevronDown }
 document.querySelectorAll<HTMLElement>('[data-icon]').forEach(i => i.replaceWith(createElement(icons[i.dataset.icon as keyof typeof icons])))
 
@@ -59,6 +69,8 @@ if (saved.workout) saved = { ...saved, workout:tickWorkout(saved.workout, Date.n
 let active = linked ?? workoutId(saved.workout) ?? saved.recent.find(id => exercises[id].area === saved.area && (!saved.gear || exercises[id].equipment.includes(saved.gear))) ?? firstInArea(saved.area) ?? 'push_up'
 let viewer: ReturnType<typeof createViewer> | undefined, model: Awaited<ReturnType<typeof loadModel>> | undefined, body = saved.body, wantedBody = body, selected: string | null | undefined, area = exercises[active].area, tab = area, muscle: string | null = null, gear = saved.gear, recent = saved.recent, limit = PAGE, mode: Layer = 'muscular', wanted: Layer = mode
 let labels = true, loop = true, rate = 1, playing = false, demo = false, progress = 0, previous: number | null | undefined, frame: number, ids: string[] = []
+let lost: string | undefined // the toast shown while the WebGL context is lost
+let dialogOpen = false, drafting = false, restOver = 0, shownRestEnd: number | null = null
 let planCache: Plan | undefined, planProfileKey: string, planModule: typeof import('./plan.ts') | undefined
 
 // Sheet height and snap points depend on the safe-area insets (read from a probe element).
@@ -89,7 +101,7 @@ function select(id: string | null | undefined, fromList = false) {
   if (id && id === selected) id = null
   if (id) pause()
   if (id && sections({ muscle: id }, '').length) muscle = id
-  else if (!id && selected) muscle = null
+  else if (!id && selected === muscle) muscle = null
   selected = id
   if (muscle !== before) {
     if (!muscle) tab = area // back to where the playing exercise lives
@@ -116,7 +128,7 @@ const seconds = () => clips[active]?.duration ?? 3
 
 function showExercise() {
   const exercise = exercises[active]
-  $('#name').textContent = exercise.name
+  $('#name').textContent = lost ? 'Anatomy unavailable' : exercise.name
   $('#targets').innerHTML = (['primary', 'secondary'] as const).flatMap(role => exercise[role].map(id =>
     `<button class="${role}" data-id="${id}"><strong>${muscles[id][0]}</strong><small>${role === 'primary' ? 'Primary' : 'Secondary'} · ${muscles[id][1]}</small></button>`)).join('')
   $('#steps').innerHTML = exercise.steps.map(step => `<li>${step}</li>`).join('')
@@ -210,28 +222,70 @@ areas.addEventListener('valuechange', e => {
   deselect()
   renderList()
 })
-const persist = () => saveState({ ...saved, body, area, gear, recent })
-async function getPlan(profile = saved.profile) {
-  const { buildPlan } = await import('./recommendations.ts')
+// Pass what this call changes. Another tab's change can still be queued behind the tap that led here, so the rest of the shared
+// record comes from storage. saved.body is the preference, not necessarily the body shown.
+function persist(own: Partial<SavedState> = {}) {
+  const { workout, profile, draft, gear:storedGear, body, setup, readOnly } = load()
+  const shared = saveFailureShown || readOnly || setup === 'first' ? {} : { workout, profile, draft, gear:storedGear, body } // else storage lags behind this tab, or is empty
+  return saveState({ ...saved, area, gear, recent, ...shared, ...own })
+}
+function getPlan(profile: Profile) {
   const key = JSON.stringify(profile)
   if (key !== planProfileKey) {
     planProfileKey = key
-    planCache = buildPlan(profile!, exercises)
+    planCache = buildPlan(profile, exercises)
   }
   return planCache!
 }
 // These replace the exercise on screen, which needs the body.
 const onceLoaded = (action: () => void) => model ? action() : toast('The anatomy is still loading.')
-async function showMyPlan() {
+// One dialog at a time, from the first lazy import until it closes. The flows call each other directly.
+async function exclusive(flow: () => Promise<void>) {
+  if (dialogOpen) return
+  dialogOpen = true
+  try { await flow() } finally { dialogOpen = false }
+}
+const showMyPlan = () => exclusive(planFlow)
+const editProfile = () => exclusive(() => editFlow(true))
+const resetProfile = () => exclusive(resetFlow)
+// Retry reloads: a browser may keep a failed import failed until then.
+const lazyDialog = <T>(module: Promise<T>) => module.catch(error => {
+  console.error(error)
+  toast('That screen failed to load.', { action: { label: 'Retry', onAction: () => location.reload() } })
+  return undefined
+})
+async function planFlow(): Promise<void> {
   if (!saved.profile) {
-    await editProfile(false)
+    await editFlow(false)
     if (!saved.profile) return
   }
-  planModule ??= await import('./plan.ts')
-  const result = await planModule.openPlan({ plan: await getPlan(), profile: saved.profile, history: saved.history ?? [] })
+  planModule ??= await lazyDialog(import('./plan.ts'))
+  const profile = saved.profile
+  if (!planModule || !profile) return
+  const plan = getPlan(profile)
+  pause()
+  const result = await planModule.openPlan({ plan, profile, history: saved.history ?? [] })
   if (result.type === 'view') choose(result.id)
-  else if (result.type === 'start') beginWorkout(result.day)
-  else if (result.type === 'edit') await editProfile()
+  else if (result.type === 'start') beginWorkout(plan, result.day)
+  else if (result.type === 'edit') await editFlow(true)
+}
+async function editFlow(openPlan: boolean): Promise<void> {
+  const wizard = await lazyDialog(import('./onboarding.ts'))
+  if (!wizard) return
+  const profile = await wizard.runOnboarding({ mode:'edit', state:{ ...saved, profile:saved.profile ?? { body, gear } } }) // a migrated user has no profile yet: start from what they use now
+  if (profile) { applyProfile(profile); if (openPlan) await planFlow() }
+}
+async function resetFlow() {
+  if (!confirm('Reset your profile? Your recent exercises and logged workouts will be kept.')) return
+  const wizard = await lazyDialog(import('./onboarding.ts')) // before anything is cleared
+  if (!wizard) return
+  setWorkout(null)
+  saved = { ...saved, area, gear, recent, profile:null, draft:{ step:'body', answers:{} } } // live viewer choices; the draft makes an immediate reload resume setup
+  saveState(saved)
+  drafting = true
+  const profile = await wizard.runOnboarding({ mode:'first', state:saved, onCheckpoint:draft => { saved = { ...saved, draft }; persist({ draft }) } })
+  drafting = false
+  if (profile) { applyProfile(profile); await planFlow() }
 }
 function paintWorkout() {
   const workout = saved.workout, bar = $('#workout')
@@ -239,12 +293,13 @@ function paintWorkout() {
   if (workout) {
     const item = workout.exercises[workout.index], resting = workout.restEndsAt !== null
     const set = item && `Set ${Math.min(workout.set + 1, item.sets)} of ${item.sets}`
+    const logged = item && !resting && workout.set >= item.sets // revisited after all its sets
     const next = item && (workout.set < item.sets ? set.toLowerCase() : exercises[workout.exercises[workout.index + 1]?.id]?.name ?? 'finish')
     const text = (selector: string, value: string) => { const el = $(selector); if (el.textContent !== value) el.textContent = value } // live regions repeat rewritten text
     text('#workout-title', item ? `${workout.index + 1} / ${workout.exercises.length} · ${exercises[item.id].name}` : 'Workout complete')
-    text('#workout-status', !item ? `${workout.done} sets logged` : resting ? `Rest, then ${next}` : set)
+    text('#workout-status', !item ? `${workout.done} sets logged` : resting ? `Rest, then ${next}` : logged ? item.sets === 1 ? 'Set done' : `All ${item.sets} sets done` : set)
     text('#workout-rx', !item ? '' : `${item.holdSeconds ? `${item.holdSeconds} s hold` : `${item.reps!.join('-')} reps`}${item.perSide ? ' · per side' : ''} · rest ${item.restSeconds} s`)
-    text('#workout-done', !item ? 'My plan' : resting ? 'Skip rest' : 'Done')
+    text('#workout-done', !item ? 'My plan' : resting ? 'Skip rest' : logged ? 'Next' : 'Done')
     $('#workout-prev').hidden = $('#workout-next').hidden = !item // a finished workout is already in the history
     $<HTMLButtonElement>('#workout-prev').disabled = workout.index === 0
     text('#workout-next', workout.index === workout.exercises.length - 1 ? 'Finish' : 'Next')
@@ -253,7 +308,8 @@ function paintWorkout() {
   keepAwake()
   cover()
 }
-function setWorkout(next: Workout | null) {
+// auto: the rest timer made the change, not a tap.
+function setWorkout(next: Workout | null, auto = false) {
   const before = saved.workout
   if (next === before) return
   let history = saved.history ?? []
@@ -261,29 +317,48 @@ function setWorkout(next: Workout | null) {
   const ended = (before && !isComplete(before) && (next?.startedAt !== before.startedAt ? before : isComplete(next!) ? next : null)) as Workout | null // false acts as null below
   if (ended?.done) history = [historyEntry(ended, Date.now()), ...history].slice(0, 100)
   saved = { ...saved, workout:next, history }
-  persist()
-  if (model && workoutId(next) && (next!.startedAt !== before?.startedAt || next!.index !== before!.index)) pick(next!.exercises[next!.index].id, 'replace')
+  persist({ workout:next })
+  if (model && workoutId(next) && (next!.startedAt !== before?.startedAt || next!.index !== before!.index)) pick(next!.exercises[next!.index].id, 'replace', !(auto && reduced))
   paintWorkout()
 }
-// Another tab changed the workout or history: adopt both, or this tab's next save would undo them.
+// What tabs share. Body and area are left out: each tab keeps its own viewer choices.
+function fromStorage(): Partial<SavedState> {
+  const { workout, history, profile, draft, gear, recent, readOnly } = load()
+  // A newer version's record: keep what this tab has in memory.
+  return readOnly ? { readOnly } : { workout, history, profile, draft, gear, recent, readOnly }
+}
+// Another tab saved: adopt it, or this tab's next save would undo it. Nothing is written back here.
 addEventListener('storage', e => {
   if (e.key !== 'ironatomy') return
-  const { workout, history } = load()
-  saved = { ...saved, workout, history }
+  const next = fromStorage()
+  saved = { ...saved, ...next, ...(drafting && { draft:saved.draft }) }
+  const { gear:nextGear = gear, recent:nextRecent = recent } = next
+  const geared = nextGear !== gear, played = String(nextRecent) !== String(recent)
+  if (geared || played) {
+    gear = nextGear
+    recent = nextRecent
+    picker.value = gear || 'all'
+    if (geared || tab === 'Recent' && !muscle) renderList()
+    else chips()
+    fill()
+  }
   paintWorkout()
 })
 function mayEndWorkout() {
   const workout = saved.workout
   return !workout?.done || isComplete(workout) || confirm(`End this workout? Your ${workout.done} logged ${workout.done === 1 ? 'set' : 'sets'} will be saved.`)
 }
-function beginWorkout(dayIndex: number) {
-  const day = planCache?.days[dayIndex]
+function beginWorkout(plan: Plan, dayIndex: number) {
+  const day = plan.days[dayIndex]
   if (day?.exercises.length && mayEndWorkout()) setWorkout(startWorkout(day, dayIndex, Date.now()))
 }
 let restTimer: ReturnType<typeof setInterval>
 function countdown() {
   clearInterval(restTimer)
   const end = saved.workout?.restEndsAt ?? null
+  // However the end arrived (this timer or another tab), note a rest that ran out by itself.
+  if (shownRestEnd !== null && end === null && Date.now() >= shownRestEnd) restOver = Date.now()
+  shownRestEnd = end
   const show = () => {
     const left = Math.max(0, Math.ceil((end! - Date.now()) / 1000))
     $('#workout-time').textContent = end === null ? '' : `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`
@@ -292,7 +367,7 @@ function countdown() {
   if (end !== null) restTimer = setInterval(() => {
     if (Date.now() < end) return show()
     navigator.vibrate?.(300)
-    setWorkout(tickWorkout(saved.workout!, Date.now()))
+    setWorkout(tickWorkout(saved.workout!, Date.now()), true)
   }, 250)
 }
 // The screen stays on during a session. The browser drops the lock when the page hides, so it is asked for again.
@@ -314,9 +389,11 @@ async function keepAwake() {
 document.addEventListener('visibilitychange', keepAwake)
 $('#workout-prev').onclick = () => setWorkout(move(saved.workout!, -1))
 $('#workout-next').onclick = () => setWorkout(move(saved.workout!, 1))
+$('#workout-done').onkeydown = e => { if (e.repeat) e.preventDefault() } // a held key must not log set after set
 $('#workout-done').onclick = e => {
   const workout = saved.workout! // the button only shows during a workout
   if (e.detail > 1) return // a double tap would log the set and skip its rest
+  if (workout.restEndsAt === null && Date.now() - restOver < 500) return // aimed at Skip rest as the rest ran out
   if (isComplete(workout)) {
     setWorkout(null)
     showMyPlan()
@@ -341,15 +418,15 @@ function setGear(value: string) {
   if (value === gear) return
   gear = value
   picker.value = value || 'all'
-  persist()
+  persist({ gear })
   renderList()
   fill()
 }
 
 // nav: 'push' adds a history entry, 'replace' swaps the current one (next and previous), none leaves it (back button).
-function pick(id: string, nav?: 'push' | 'replace') {
+function pick(id: string, nav?: 'push' | 'replace', run = true) {
   recent = remember(recent, id)
-  choose(id, true, nav)
+  choose(id, run, nav)
 }
 function choose(id: string, run = true, nav?: 'push' | 'replace') {
   active = id
@@ -374,7 +451,7 @@ function choose(id: string, run = true, nav?: 'push' | 'replace') {
   if (!muscle) areaButton().scrollIntoView({ block: 'nearest', inline: 'nearest' })
   viewer!.view('demo', id, clips[id])
   progress = 0
-  if (run) start()
+  if (run && !lost) start()
   else {
     seek(0)
     pause()
@@ -384,7 +461,7 @@ function choose(id: string, run = true, nav?: 'push' | 'replace') {
 addEventListener('popstate', () => {
   const id = idFromHash(location.hash)
   if (!id) history.replaceState(null, '', '#' + active)
-  else if (id !== active && model) choose(id)
+  else if (id !== active && model) choose(id, !reduced)
 })
 function step(direction: number) {
   const workout = saved.workout
@@ -396,15 +473,16 @@ function step(direction: number) {
 }
 $('#prev').onclick = () => step(-1)
 $('#next').onclick = () => step(1)
-let swipe: PointerEvent | null | undefined
+let swipe: PointerEvent | null | undefined // only the pointer that started it may end or cancel it
 const player = $('#player')
-player.onpointerdown = e => { swipe = (e.target as Element).closest('ui-slider, button') ? null : e }
+player.onpointerdown = e => { if (e.isPrimary) swipe = (e.target as Element).closest('ui-slider, button') ? null : e }
 document.addEventListener('pointerup', e => {
+  if (e.pointerId !== swipe?.pointerId) return
   const x = e.clientX - swipe?.clientX!, y = e.clientY - swipe?.clientY!
   if (Math.abs(x) > Math.max(48, 2 * Math.abs(y))) step(x < 0 ? 1 : -1)
   swipe = null
 })
-document.addEventListener('pointercancel', () => { swipe = null })
+document.addEventListener('pointercancel', e => { if (e.pointerId === swipe?.pointerId) swipe = null })
 
 function seek(t: number) {
   progress = t
@@ -437,6 +515,8 @@ function begin() {
   viewer!.view('demo', active, clips[active])
 }
 function start() {
+  if (lost) return
+  if (selected) deselect()
   begin()
   seek(progress === 1 ? 0 : progress)
   setPlaying(true)
@@ -498,18 +578,21 @@ layers.addEventListener('valuechange', e => setMode(e.detail.value as Layer))
 const models: Partial<Record<Body, ReturnType<typeof loadModel>>> = {}
 const getModel = (name: Body) => models[name] ??= loadModel(undefined, name).catch(error => { delete models[name]; throw error })
 async function setBody(next: Body) {
-  wantedBody = next
+  wantedBody = bodies.value = next
   try {
     const target = await getModel(next)
     await viewer!.prepare(target)
     for (let layer: Layer | undefined; layer !== mode;) await target.need(layer = mode) // the layer may change while it downloads
-    if (wantedBody !== next || next === body) return
-    model = target
-    body = next
-    viewer!.attach(model, body)
-    persist()
-    repaint()
-    seek(progress)
+    if (wantedBody !== next) return
+    saved = { ...saved, body:next } // only a switch that worked changes the preference
+    if (next !== body) {
+      model = target
+      body = next
+      viewer!.attach(model, body)
+      repaint()
+      seek(progress)
+    }
+    persist({ body:next })
   } catch (error) {
     console.error(error)
     if (wantedBody !== next) return
@@ -525,32 +608,26 @@ $<UI['ui-menu']>('#more').addEventListener('action', e => {
   else if (e.detail.value === 'reset-profile') onceLoaded(resetProfile)
   else action?.()
 })
-async function editProfile(openPlan = true) {
-  const { runOnboarding } = await import('./onboarding.ts')
-  const profile = await runOnboarding({ mode:'edit', state:{ ...saved, profile:saved.profile ?? { body, gear } } }) // a migrated user has no profile yet: start from what they use now
-  if (profile) { applyProfile(profile); if (openPlan) showMyPlan() }
-}
-async function resetProfile() {
-  if (!confirm('Reset your profile? Your recent exercises and logged workouts will be kept.')) return
-  setWorkout(null)
-  saved = { ...saved, body, area, gear, recent, profile:null, draft:{ step:'body', answers:{} } } // live viewer choices; the draft makes an immediate reload resume setup
-  saveState(saved)
-  const { runOnboarding } = await import('./onboarding.ts')
-  const profile = await runOnboarding({ mode:'first', state:saved, onCheckpoint:draft => { saved = { ...saved, draft }; persist() } })
-  if (profile) { applyProfile(profile); showMyPlan() }
-}
 function applyProfile(profile: Profile) {
-  const nextArea = recommend(profile, exercises).defaultArea ?? area
   saved = { ...saved, profile, draft:null }
   gear = profile.gear
-  area = tab = nextArea
-  const candidate = idFromHash(location.hash) ?? recent.find(id => exercises[id].area === area && (!gear || exercises[id].equipment.includes(gear))) ?? firstInArea(area, gear)
-  if (candidate) active = candidate
   picker.value = gear || 'all'
+  const focus = profile.focus.length ? recommend(profile, exercises).defaultArea : null
+  const fits = (id: string) => exercises[id].area === focus && (!gear || exercises[id].equipment.includes(gear))
+  const running = saved.workout && !isComplete(saved.workout)
+  const next = !focus || running || fits(active) ? active : recent.find(fits) ?? firstInArea(focus, gear)
+  if (focus) {
+    area = tab = focus
+    muscle = null
+    deselect()
+  }
+  if (profile.body !== wantedBody) setBody(profile.body)
+  else if (profile.body === body) saved = { ...saved, body }
   renderList()
-  if (profile.body === body) persist()
-  else setBody(profile.body)
-  choose(active, false, 'replace')
+  fill()
+  if (next !== active) choose(next, false, 'replace')
+  else if (focus) areaButton().scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  persist({ profile, draft:null, gear, ...(profile.body === body && { body }) }) // a pending body saves itself once it has loaded
 }
 $<UI['ui-menu-checkbox-item']>('[value=labels]').addEventListener('checkedchange', e => { labels = e.detail.value; repaint() })
 $<UI['ui-menu-checkbox-item']>('[value=pan]').addEventListener('checkedchange', e => viewer?.pan(e.detail.value))
@@ -620,7 +697,7 @@ wide.onchange = lower
 function failed(error: unknown, text: string) {
   console.error(error)
   $('#name').textContent = 'Anatomy unavailable'
-  toast(text, { duration: Infinity, action: { label: 'Retry', onAction: () => location.reload() } })
+  return toast(text, { duration: Infinity, action: { label: 'Retry', onAction: () => location.reload() } })
 }
 async function init() {
   renderList()
@@ -631,6 +708,13 @@ async function init() {
   } catch (error) {
     return failed(error, 'Unable to start 3D. Enable WebGL 2 and reload.')
   }
+  // Added after createViewer, so three.js has restored its GPU state before the redraw.
+  $('canvas').addEventListener('webglcontextrestored', () => {
+    toast.dismiss(lost)
+    lost = undefined
+    $('#name').textContent = model ? exercises[active].name : 'Loading anatomy…'
+    viewer!.restored()
+  })
   try {
     try { model = await getModel(body) } catch (error) {
       if (body === 'male') throw error // the remembered body is unavailable, so fall back to the default
@@ -652,7 +736,7 @@ async function init() {
 }
 $('canvas').addEventListener('webglcontextlost', () => {
   pause()
-  failed(Error('webglcontextlost'), '3D rendering was interrupted.')
+  lost ??= failed(Error('webglcontextlost'), '3D rendering was interrupted.')
 })
 init()
 

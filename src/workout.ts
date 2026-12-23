@@ -9,17 +9,20 @@ export const startWorkout = (day: { label: string; exercises: WorkoutItem[] }, d
 
 export function endRest(w: Workout): Workout {
   if (isComplete(w)) return w
-  if (w.set >= w.exercises[w.index].sets) return { ...w, index:w.index + 1, set:0, restEndsAt:null }
+  if (w.set >= w.exercises[w.index].sets) return move(w, 1)
   return w.restEndsAt === null ? w : { ...w, restEndsAt:null }
 }
 
 // A wall-clock end time stays right after the tab sleeps or reloads.
-export const tick = (w: Workout, now: number) => w.restEndsAt !== null && now < w.restEndsAt ? w : endRest(w)
+// Only a running rest advances: a finished exercise that is revisited after a reload has none.
+export const tick = (w: Workout, now: number) => w.restEndsAt === null || now < w.restEndsAt ? w : endRest(w)
 
 export function logSet(w: Workout, now: number): Workout {
   if (isComplete(w) || w.restEndsAt !== null) return w
-  const item = w.exercises[w.index], set = w.set + 1, next = { ...w, set, done:w.done! + 1 }
-  if (set >= item.sets && w.index === w.exercises.length - 1) return { ...next, index:w.index + 1, set:0 }
+  const item = w.exercises[w.index]
+  if (w.set >= item.sets) return move(w, 1) // revisited after finishing it: nothing left to count
+  const set = w.set + 1, next = { ...w, set, done:w.done! + 1 }
+  if (set >= item.sets && w.index === w.exercises.length - 1) return move(next, 1)
   return { ...next, restEndsAt:now + item.restSeconds * 1000 }
 }
 
@@ -28,7 +31,7 @@ export function move(w: Workout, direction: number): Workout {
   if (index === w.index) return w
   // Keep this exercise's sets, so that coming back after an accidental Next or swipe does not start it again.
   const exercises = w.exercises.map((item, i) => i === w.index ? { ...item, logged:w.set } : item), target = exercises[index]
-  return { ...w, exercises, index, set:Math.min(target?.logged ?? 0, (target?.sets ?? 1) - 1), restEndsAt:null }
+  return { ...w, exercises, index, set:target?.logged ?? 0, restEndsAt:null }
 }
 
 export const historyEntry = (w: Workout, now: number): HistoryEntry =>

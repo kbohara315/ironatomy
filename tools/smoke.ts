@@ -57,7 +57,10 @@ try {
   socket.onmessage = ({ data }) => {
     const { id, method, params, result, error } = JSON.parse(data)
     if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text)
-    if (method === 'Runtime.consoleAPICalled' && ['error','assert'].includes(params.type)) errors.push(params.args.map((a: { description?: string; value?: unknown }) => a.description ?? a.value).join(' '))
+    if (method === 'Runtime.consoleAPICalled' && ['error','assert'].includes(params.type)) {
+      const text = params.args.map((a: { description?: string; value?: unknown }) => a.description ?? a.value).join(' ')
+      if (!/^Error: webglcontextlost(\n|$)/.test(text)) errors.push(text) // the check below loses the context on purpose
+    }
     if (method === 'Log.entryAdded' && params.entry.level === 'error') errors.push(`${params.entry.text} ${params.entry.url ?? ''}`)
     replies[id]?.({ result, error })
   }
@@ -134,15 +137,26 @@ try {
   await click(`the "${title}" card`,card)
   await until(`the title and hash to change to ${id}`,`document.querySelector('#name').textContent === ${JSON.stringify(title)} && location.hash === '#${id}'`)
 
+  await run(`{ const open = document.querySelector('#plan-open'); open.click(); open.click() }`)
+  const plans = `document.querySelectorAll('dialog[aria-label="My plan"]')`
+  await until('My plan to open from its button',`${plans}[0]?.open`)
+  await wait(500)
+  if (await run(`${plans}.length`) !== 1) throw Error('two quick activations of My plan opened two dialogs')
+  await run(`${plans}[0].dispatchEvent(new Event('cancel',{ cancelable:true }))`)
+
   await click('the menu button',`document.querySelector('button[aria-label="More options"]')`)
   await click('"My plan"',`document.querySelector('ui-menu-item[value="plan"]')`)
   await until('My plan to open',`document.querySelector('dialog[aria-label="My plan"]')?.open`)
   await click('"Start workout"',button('Start workout'))
   await until('the workout bar',`(() => { const bar = document.querySelector('#workout'); return !bar.hidden && bar.offsetHeight > 0 && !!document.querySelector('#workout-title').textContent })()`)
 
-  await click('"Done"',`document.querySelector('#workout-done')`)
+  await run(`document.querySelector('#workout-done').focus()`)
+  const enter = { key:'Enter', code:'Enter', windowsVirtualKeyCode:13 }
+  for (const autoRepeat of [false,true,true,true]) await send('Input.dispatchKeyEvent',{ ...enter, type:'keyDown', text:'\r', autoRepeat })
+  await send('Input.dispatchKeyEvent',{ ...enter, type:'keyUp' })
   const resting = `document.querySelector('#workout-done')?.textContent === 'Skip rest' && document.querySelector('#workout-time').textContent.includes(':')`
   await until('the rest timer',resting)
+  if (await run(`JSON.parse(localStorage.ironatomy).workout.done`) !== 1) throw Error('a held Enter on Done logged more than one set')
   await send('Page.navigate',{ url:'about:blank' })
   await send('Page.navigate',{ url:base })
   await until('the workout to resume its rest after a reload',`${ready} && ${resting}`)
@@ -150,11 +164,28 @@ try {
   await run(`(() => {
     const other = document.body.appendChild(document.createElement('iframe')).contentWindow.localStorage
     const state = JSON.parse(other.ironatomy)
-    other.ironatomy = JSON.stringify({ ...state, workout:null, history:[{ day:0, label:'Other tab', at:1, seconds:1, sets:1 }] })
+    other.ironatomy = JSON.stringify({ ...state, profile:{ ...state.profile, days:5 }, workout:null, history:[{ day:0, label:'Other tab', at:1, seconds:1, sets:1 }] })
   })()`)
   await until('a workout ended in another tab to end here',`document.querySelector('#workout').hidden`)
   await click('an exercise card',`document.querySelector('#results [data-id]:not([aria-current])')`)
-  await until('this tab to save without undoing the other one',`(() => { const { workout, history, recent } = JSON.parse(localStorage.ironatomy); return !workout && history.length === 1 && '#'+recent[0] === location.hash })()`)
+  await until('this tab to save without undoing the other one',`(() => { const { profile, workout, history, recent } = JSON.parse(localStorage.ironatomy); return profile.days === 5 && !workout && history.length === 1 && '#'+recent[0] === location.hash })()`)
+
+  // A tap can arrive before the storage event does: write and tap in one task, so the event is still queued.
+  await run(`(() => {
+    const other = document.querySelector('iframe').contentWindow.localStorage
+    other.ironatomy = JSON.stringify({ ...JSON.parse(other.ironatomy), profile:null, draft:{ step:'body', answers:{} }, gear:'Dumbbells', body:'female' })
+    document.querySelector('#results [data-id]:not([aria-current])').click()
+  })()`)
+  if (!await run(`(() => { const { profile, gear, body } = JSON.parse(localStorage.ironatomy); return !profile && gear === 'Dumbbells' && body === 'female' })()`)) throw Error('a tap undid a profile change made in another tab')
+
+  const shown = await run(`document.querySelector('#name').textContent`)
+  await run(`(() => {
+    const canvas = document.querySelector('canvas'), lose = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+    canvas.addEventListener('webglcontextlost',() => setTimeout(() => lose.restoreContext(),100),{ once:true })
+    canvas.addEventListener('webglcontextrestored',() => window.restored = true,{ once:true })
+    lose.loseContext()
+  })()`)
+  await until('the app to recover from a lost WebGL context',`window.restored && document.querySelector('#name').textContent === ${JSON.stringify(shown)} && !document.body.textContent.includes('3D rendering was interrupted')`)
 
   step = 'checking for page errors'
   await wait(500)

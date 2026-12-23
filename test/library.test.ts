@@ -156,3 +156,24 @@ test('an abandoned workout is not resumed, but its logged sets reach the history
   save(state, storage)
   assert.equal(load(storage).history.length, 1)
 })
+
+test('a clock set back keeps the running workout, with a sane start and rest', () => {
+  const now = Date.now(), ahead = 3 * 86400000
+  const state = load(memory(JSON.stringify({ version:1, workout:{ ...session(), startedAt:now + ahead, restEndsAt:now + ahead } })))
+  assert.ok(state.workout!.startedAt <= Date.now())
+  assert.ok(state.workout!.restEndsAt! <= Date.now() + 45000) // the current item rests 45 s
+})
+
+test('a stored workout without a set count gets it from its logged sets', () => {
+  const { done:_, ...workout } = session()
+  const read = (w: object) => load(memory(JSON.stringify({ version:1, workout:w }))).workout!.done
+  assert.equal(read(workout), 1)
+  assert.equal(read({ ...workout, exercises:[{ ...workout.exercises[0], logged:3 }, workout.exercises[1]] }), 4)
+})
+
+test('a tab loaded before a newer version wrote the record does not overwrite it', () => {
+  const storage = memory(), state = load(storage)
+  storage.setItem('ironatomy', '{"version":2}')
+  assert.equal(save(state, storage), false)
+  assert.equal(storage.getItem(), '{"version":2}')
+})

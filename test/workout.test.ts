@@ -48,3 +48,25 @@ test('a session survives storage with its set count', () => {
   save({ ...load(storage), workout }, storage)
   assert.deepEqual(load(storage).workout, workout)
 })
+
+test('a revisited finished exercise never counts again, on any route', () => {
+  const done = (w: ReturnType<typeof logSet>) => logSet(w, 0)
+  const first = done(endRest(done(startWorkout(day, 0, 0)))) // both sets of the first exercise, resting
+  for (const left of [move(first, 1), endRest(first)]) {
+    const back = move(left, -1)
+    assert.deepEqual([back.set, back.restEndsAt], [2, null])
+    assert.equal(tick(back, 1e9), back, 'a reload does not advance it')
+    const on = done(back)
+    assert.deepEqual([on.index, on.done], [1, 2])
+  }
+  const redo = done(move(move(done(move(first, 1)), -1), -1)) // finished the last one, then went back
+  assert.equal(redo.done, 3)
+  assert.equal(done(redo).done, 3)
+})
+
+test('a later exercise reached again by automatic advance keeps its sets', () => {
+  const two = { label:'A', exercises:[day.exercises[1], day.exercises[0]] }
+  let w = logSet(move(startWorkout(two, 0, 0), 1), 0) // one set of the second
+  w = endRest(logSet(move(w, -1), 0)) // finish the first, advance
+  assert.deepEqual([w.index, w.set, w.done], [1, 1, 2])
+})
