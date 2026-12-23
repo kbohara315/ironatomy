@@ -96,7 +96,7 @@ export interface Workout {
 }
 export interface LoggedItem { id: string; sets: SetLog[] }
 export interface HistoryEntry { day: number; label: string; at: number; seconds: number; sets: number; items?: LoggedItem[] } // entries from before weights were logged have no items
-export interface Settings { unit: 'kg' | 'lb'; theme: 'auto' | 'light' | 'dark'; sound: boolean; lockScreen: boolean }
+export interface Settings { unit: 'kg' | 'lb'; theme: 'auto' | 'light' | 'dark'; sound: boolean; vibration: boolean; lockScreen: boolean }
 // What the body shows besides an exercise. `heat` maps a muscle to how much of its weekly target is done, 0 to 1.
 export interface Highlight { primary: string[]; secondary: string[]; upperBody?: boolean; heat?: Record<string, number> }
 export interface Draft { step: string; answers: Partial<Profile> }

@@ -1,28 +1,43 @@
-// The sound at the end of a rest. prime() must run inside a tap, which is when browsers allow audio.
-let context: AudioContext | undefined, primed = false
+import type { Settings } from './types.ts'
+
+export type Cue = 'tap' | 'tick' | 'double' | 'rest' | 'finish'
+let context: AudioContext | undefined, primed = false, pending: Promise<void> | undefined, active = 0
 const TONES = [660, 880], STEP = .22, LENGTH = .3
 function sessionType(type: 'transient' | 'playback') {
   const session = (navigator as { audioSession?: { type: string } }).audioSession
   if (session) session.type = type
 }
 
-export function prime() {
+export function unlock(): void {
   if (primed) return
   try {
-    sessionType('transient') // music gets quieter for the cue instead of stopping
+    if (!track?.src) sessionType('transient') // music gets quieter for the cue instead of stopping
     context ??= new AudioContext()
     // Suspended again at once: a running context would keep the music quiet for the whole workout.
-    context.resume().then(() => { primed = true; return context!.suspend() }).catch(() => {})
+    // Every tap retries until one succeeds: a resume() that never settles must not block the next.
+    pending = context.resume().then(() => context!.suspend()).then(() => { primed = true }).catch(() => {})
   } catch {}
 }
 
-export async function restCue() {
+export function signal(cue: Cue, settings: Pick<Settings, 'sound' | 'vibration'>, restEnd?: number): void {
+  if (settings.vibration) {
+    try { navigator.vibrate?.({ tap: 10, tick: 20, double: [20, 60, 20], rest: [200, 100, 200], finish: [30, 60, 30, 60, 120] }[cue]) } catch {}
+  }
+  if (settings.sound && (cue === 'finish' || (cue === 'rest' && (restEnd === undefined || !cued(restEnd))))) void sound(cue)
+}
+
+async function sound(cue: 'rest' | 'finish') {
+  let acquired = false, scheduled = false
+  const asked = Date.now()
   try {
+    await pending
     if (!context || !primed) return
+    active++; acquired = true
     await context.resume()
+    if (Date.now() - asked > 2000) return // the browser held the audio back: a late cue only confuses
     const start = context.currentTime + .05
-    const tones = TONES.map((pitch, i) => {
-      const at = start + i * STEP, tone = context!.createOscillator(), gain = context!.createGain()
+    const tones = (cue === 'rest' ? TONES : [...TONES, 1320]).map((pitch, i) => {
+      const at = start + i * (cue === 'rest' ? STEP : .16), tone = context!.createOscillator(), gain = context!.createGain()
       tone.frequency.value = pitch
       gain.gain.setValueAtTime(0, at)
       gain.gain.linearRampToValueAtTime(.16, at + .02)
@@ -32,8 +47,9 @@ export async function restCue() {
       tone.stop(at + .32)
       return tone
     })
-    tones[1].onended = () => { context!.suspend().catch(() => {}) }
-  } catch {}
+    tones[tones.length - 1].onended = () => { if (!--active) context!.suspend().catch(() => {}) }
+    scheduled = true
+  } catch {} finally { if (acquired && !scheduled && !--active) context?.suspend().catch(() => {}) }
 }
 
 // A rest as a WAV file: silence, then the cue. A locked phone stops this page's timers, but it goes on playing audio and shows it.
@@ -46,7 +62,7 @@ export function restWav(seconds: number) {
   for (let i = silent; i < length; i++) {
     const t = (i - silent) / rate
     const level = TONES.reduce((sum, pitch, n) => { const s = t - n * STEP; return s < 0 || s > LENGTH ? sum : sum + Math.min(1, s / .02) * Math.exp(-s * 12) * Math.sin(2 * Math.PI * pitch * s) }, 0)
-    wav.setInt16(44 + i * 2, level * .4 * 32767, true)
+    wav.setInt16(44 + i * 2, level * .195 * 32767, true)
   }
   return wav
 }
@@ -54,7 +70,7 @@ export function restWav(seconds: number) {
 let track: HTMLAudioElement | undefined, trackEnd: number | null = null, playing = false
 export const tracks = (end: number | null) => end === trackEnd
 // Whether the track gives the cue of the rest with this end. One that never got going does not.
-export const cued = (end: number) => tracks(end) && playing
+const cued = (end: number) => tracks(end) && playing
 function silence() {
   sessionType('transient')
   if (navigator.mediaSession) navigator.mediaSession.metadata = null
@@ -70,7 +86,7 @@ export function restTrack(end: number | null, next = '', skip?: () => void) {
   silence()
   trackEnd = end
   playing = false
-  if (end === null) return
+  if (end === null || end <= Date.now()) return // a rest already over gets the page's own cue, if it is not too late for one
   const start = Date.now(), audio = track ??= new Audio()
   sessionType('playback') // the only kind that goes on when the phone is locked
   audio.src = URL.createObjectURL(new Blob([restWav(Math.max(0, end - start) / 1000)], { type:'audio/wav' }))

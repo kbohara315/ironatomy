@@ -21,6 +21,8 @@ export interface TrainActions {
   finish(): void // ends the session and keeps its sets; the summary follows
   discard(): void // leaves a session without logged sets
   close(): void // leaves the summary
+  holdStart(): void // unlock audio from the user's tap
+  holdCue(): void
 }
 export interface TrainView {
   saved: SavedState
@@ -36,6 +38,8 @@ type Field = 'weight' | 'amount'
 
 const MAX_KG = 1000, MAX_AMOUNT = 3600
 const SETTLE = 500 // ms in which a tap was still aimed at what the button said before
+export const holdCueOnTime = (now: number, at: number) => now >= at && now - at <= 5000
+export const heldSeconds = (now: number, readyAt: number, target: number) => Math.max(0, Math.min(target, Math.floor((now - readyAt) / 1000)))
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...children: Child[]) => {
   const node = document.createElement(tag)
@@ -91,10 +95,9 @@ function spoken(w: Workout | null) {
   return `${nameOf(item.id)}, ${w.set < item.sets ? `set ${w.set + 1} of ${item.sets}, ${targetText(item)}` : 'all sets done'}`
 }
 
-export function createTrain(root: HTMLElement, actions: TrainActions): { render(view: TrainView): void; countdown(secondsLeft: number, total: number): void } {
-  const live = el('p', 'sr'), content = el('div', 'train-view')
-  live.ariaLive = 'polite'; live.ariaAtomic = 'true' // not role=status, whose changes the Orca screen reader leaves out
-  root.replaceChildren(live, content)
+export function createTrain(root: HTMLElement, actions: TrainActions, live: HTMLElement): { render(view: TrainView): void; countdown(secondsLeft: number, total: number): void } {
+  const content = el('div', 'train-view')
+  root.replaceChildren(content)
 
   let view: TrainView, signature = '', stage = ''
   let panel: 'end' | 'swap' | null = null
@@ -103,6 +106,9 @@ export function createTrain(root: HTMLElement, actions: TrainActions): { render(
   let announced: string | undefined
   let before: Workout | null = null, fresh = false // fresh: a set was logged since the last draw
   let timer: HTMLElement | null = null, bar: HTMLElement | null = null
+  let hold: { key: string; readyAt: number; endsAt: number; target: number; phase: 'ready' | 'holding' | 'done' } | null = null
+  let holdInterval: ReturnType<typeof setInterval> | null = null, holdSettled = 0
+  let holdLabel: HTMLElement | null = null, holdClock: HTMLElement | null = null, holdButton: HTMLButtonElement | null = null
   let mapChoice: HTMLElementTagNameMap['ui-segmented-control'] | null = null
 
   // A second tap, a held key or a tap aimed at the previous state must not log, skip or undo.
@@ -119,7 +125,57 @@ export function createTrain(root: HTMLElement, actions: TrainActions): { render(
     node?.focus({ preventScroll:true })
     return node
   }
-  const open = (next: typeof panel, target: string) => { panel = next; draw(); focus(target) }
+  function cancelHold() {
+    if (holdInterval !== null) clearInterval(holdInterval)
+    holdInterval = null; hold = null
+    holdLabel = holdClock = holdButton = null
+  }
+  const open = (next: typeof panel, target: string) => { if (next) cancelHold(); panel = next; draw(); focus(target) }
+
+  function updateHold(now = Date.now()) {
+    if (!hold) return
+    if (hold.phase === 'ready' && now >= hold.readyAt) {
+      hold.phase = 'holding'
+      if (now < hold.endsAt && holdCueOnTime(now, hold.readyAt)) actions.holdCue() // woken after the end: only the end counts
+      live.textContent = 'Hold started.'
+    }
+    if (hold.phase === 'holding' && now >= hold.endsAt) {
+      if (holdCueOnTime(now, hold.endsAt)) actions.holdCue()
+      hold.phase = 'done'
+      if (holdInterval !== null) clearInterval(holdInterval)
+      holdInterval = null
+      live.textContent = 'Hold complete.'
+      if (holdButton) holdButton.textContent = 'Start hold'
+      holdSettled = performance.now() + SETTLE // a tap aimed at Stop must not start another hold
+    }
+    if (holdLabel && holdClock) {
+      const ready = hold.phase === 'ready', done = hold.phase === 'done'
+      const left = done ? 0 : Math.max(0, Math.ceil(((ready ? hold.readyAt : hold.endsAt) - now) / 1000))
+      holdLabel.textContent = ready ? 'Get ready' : done ? 'Complete' : 'Hold'
+      holdClock.textContent = `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`
+    }
+  }
+  function startHold(key: string, target: number) {
+    cancelHold()
+    actions.holdStart()
+    typed.amount = String(target)
+    const readyAt = Date.now() + 5000
+    hold = { key, readyAt, endsAt:readyAt + target * 1000, target, phase:'ready' }
+    draw()
+    live.textContent = 'Get ready.'
+    holdInterval = setInterval(() => updateHold(), 200)
+  }
+  function stopHold(now = Date.now()) {
+    if (!hold) return
+    updateHold(now)
+    if (!hold || hold.phase === 'done') return
+    if (hold.phase === 'ready') { cancelHold(); draw(); live.textContent = 'Hold cancelled.'; return } // nothing was held yet
+    const seconds = heldSeconds(now, hold.readyAt, hold.target)
+    typed.amount = String(seconds)
+    cancelHold()
+    draw()
+    live.textContent = `Hold stopped at ${count(seconds, 'second')}.`
+  }
 
   // A. No profile
   function pitchView() {
@@ -219,13 +275,27 @@ export function createTrain(root: HTMLElement, actions: TrainActions): { render(
       last ? `Last time ${setText(last, item, unit)}` : weighted && entry[0] === null && 'First time: start light',
       raised === 'weight' && entry[0] !== null ? `Try ${weightText(entry[0], unit)}` : raised === 'reps' && `Try ${amountText(entry[1], item)}`,
     ].filter(text => text !== false)
+    const holdControls = item.holdSeconds !== null ? (() => {
+      const active = hold?.key === key && hold.phase !== 'done'
+      const row = el('div', 'train-hold')
+      if (hold?.key === key) {
+        holdLabel = el('span', 'train-hold-label')
+        holdClock = el('strong', 'train-timer')
+        holdClock.role = 'timer'
+        row.append(el('div', 'train-hold-countdown', holdLabel, holdClock))
+      } else holdLabel = holdClock = null
+      holdButton = button('hold', 'train-secondary', guarded(() => { if (performance.now() >= holdSettled) hold?.key === key && hold.phase !== 'done' ? stopHold() : startHold(key, current()[1] || entry[1]) }), active ? 'Stop' : 'Start hold')
+      row.append(holdButton)
+      return row
+    })() : null
     return [
       ...top,
       el('div', 'train-steppers',
         ...weighted ? [stepper(mine, 'weight', `Weight in ${unit}`, unit, entry[0] === null ? '' : number(toUnit(entry[0], unit)), unit === 'kg' ? 2.5 : 5, maxWeight)] : [],
         stepper(mine, 'amount', amountLabel, amountLabel.toLowerCase(), String(entry[1]), item.holdSeconds ? 5 : 1, MAX_AMOUNT)),
       ...captions.length ? [el('p', 'train-note', captions.join(' · '))] : [],
-      ...controls(w, primary('Done', () => actions.log(current()))),
+      ...(holdControls ? [holdControls] : []),
+      ...controls(w, primary('Done', () => { cancelHold(); actions.log(current()) })),
       ...upNext,
     ]
   }
@@ -256,7 +326,7 @@ export function createTrain(root: HTMLElement, actions: TrainActions): { render(
 
   // The main button with the quiet ones below it. Asking to end takes their place.
   function controls(w: Workout, ...main: Child[]) {
-    const end = quiet('end', 'End workout', () => w.done ? open('end', 'keep') : actions.discard())
+    const end = quiet('end', 'End workout', () => w.done ? open('end', 'keep') : (cancelHold(), actions.discard()))
     if (panel === 'end') return [
       el('p', '', `Save ${count(w.done ?? 0, 'set')} and end?`),
       el('div', 'train-row train-confirm', button('keep', 'train-secondary', () => open(null, 'end'), 'Keep going'), button('save', 'train-primary', guarded(actions.finish), 'Save and end')),
@@ -343,9 +413,13 @@ export function createTrain(root: HTMLElement, actions: TrainActions): { render(
   function draw() {
     const w = view.saved.workout, running = w && !isComplete(w), resting = w?.restEndsAt != null
     if (!running || panel === 'swap' && (w.set || resting) || panel === 'end' && !w.done) panel = null
+    const holdKey = running && !resting && panel === null && w.set < w.exercises[w.index].sets
+      ? setKey(w, view.saved.settings.unit) : null
+    if (hold && hold.key !== holdKey) cancelHold()
     fresh = !!w && before?.startedAt === w.startedAt && (w.done ?? 0) > (before.done ?? 0)
     before = w
     timer = bar = mapChoice = null
+    holdLabel = holdClock = holdButton = null
 
     const focused = root.contains(document.activeElement) ? document.activeElement as HTMLElement : null
     const caret = focused instanceof HTMLInputElement && [focused.selectionStart, focused.selectionEnd] as const
@@ -367,6 +441,7 @@ export function createTrain(root: HTMLElement, actions: TrainActions): { render(
     const message = spoken(w)
     if (announced !== undefined && message !== announced) live.textContent = message
     announced = message
+    updateHold()
   }
 
   function countdown(secondsLeft: number, total: number) {

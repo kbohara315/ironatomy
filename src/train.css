@@ -43,6 +43,10 @@
 .train-headline { font-size: 24px; line-height: 1.2 }
 .train-headline span { color: var(--muted); font-size: 16px; font-weight: 650; letter-spacing: 0 }
 .train-steppers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 10px }
+.train-hold { display: flex; align-items: center; justify-content: center; gap: 16px; min-width: 0 }
+.train-hold-countdown { display: grid; justify-items: center; gap: 2px }
+.train-hold-label { color: var(--muted); font-size: 14px; font-weight: 650 }
+.train-hold .train-timer { font-size: 56px }
 .train-stepper { display: flex; align-items: stretch; gap: 2px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised) }
 #train .train-step { flex: none; width: 48px; height: 64px; border-radius: var(--radius); touch-action: manipulation }
 .train-stepper label { display: grid; flex: 1; min-width: 0; align-content: center; text-align: center; border-radius: var(--radius); cursor: text }
@@ -77,6 +81,7 @@ div.train-next { display: flex; align-items: center }
   .train-timer { font-size: 44px }
   .train-headline { font-size: 21px }
   #train .train-step { height: 54px }
+  .train-hold .train-timer { font-size: 44px }
   #train :is(.train-primary, .train-secondary) { min-height: 48px }
   .train-view > :is(.train-primary, .train-row:has(> .train-primary)) { position: sticky; bottom: 8px; z-index: 1 }
   .train-view > .train-row:has(> .train-primary) { background: var(--surface) }
@@ -84,5 +89,6 @@ div.train-next { display: flex; align-items: center }
 @media (max-height: 600px) and (orientation: portrait) {
   .train-timer { font-size: 30px }
   #train .train-step { height: 46px }
+  .train-hold .train-timer { font-size: 30px }
   .train-stepper input { height: 28px; font-size: 22px }
 }

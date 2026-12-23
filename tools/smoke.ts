@@ -179,7 +179,7 @@ const saved = `(async () => !!navigator.serviceWorker.controller && !await cache
 
 // One day a week, so the next session repeats the last one's exercises.
 const profile = { body:'male', level:'beginner', goal:'active', focus:[], gear:'', days:1, minutes:30, age:null, heightCm:null, weightKg:null, injuries:null }
-const state = (over = {}) => ({ version:1, body:'male', area:'Legs', gear:'', recent:[], profile, draft:null, workout:null, history:[], settings:{ unit:'kg', theme:'auto', sound:true }, ...over })
+const state = (over = {}) => ({ version:1, body:'male', area:'Legs', gear:'', recent:[], profile, draft:null, workout:null, history:[], settings:{ unit:'kg', theme:'auto', sound:true, vibration:true }, ...over })
 const squat = (sets: number) => ({ id:'back_squat', sets, reps:[8,12], holdSeconds:null, perSide:false, restSeconds:60 })
 const workout = (...exercises: object[]) => ({ day:0, label:'Full body A', exercises, index:0, set:0, done:0, restEndsAt:null, startedAt:Date.now()-600000 })
 
@@ -468,6 +468,79 @@ async function lastSet(page: Page) {
   await until('the rest timer with storage blocked',resting)
 }
 
+// What a workout sounds and feels like, with the vibrations recorded. Date.now is moved on instead of waiting.
+async function feedback(page: Page) {
+  const { run, until, expect, click, press, cdp } = page
+  await cdp('Emulation.setTouchEmulationEnabled',{ enabled:true }) // a coarse pointer, as on a phone
+  await cdp('Page.addScriptToEvaluateOnNewDocument',{ source:`window.buzz = []; navigator.vibrate = pattern => (window.buzz.push(String(pattern)), true)` })
+  await page.open()
+  await until('the running workout to load',`${ready} && ${main('Done')}`)
+  const buzzed = async (what: string,expected: string[]) => { await expect(what,`window.buzz.splice(0)`,expected) }
+  const amount = `${train('amount')}.value`, hold = `document.querySelector('.train-hold-label')?.textContent`
+  const restBuzz = '200,100,200'
+
+  await press('Start hold','hold')
+  await page.jump(3000) // still getting ready
+  await press('Stop','hold')
+  await expect('the seconds after stopping before the hold',amount,'20')
+  await buzzed('silence for a hold that never began',[])
+  await press('Start hold','hold')
+  await page.jump(5000)
+  await until('the hold to begin',`${hold} === 'Hold'`)
+  await buzzed('the cue that the hold began',[restBuzz])
+  await page.jump(20000)
+  await until('the hold to end',`${hold} === 'Complete'`)
+  await buzzed('the cue that the hold ended',[restBuzz])
+
+  await wait(600) // the button ignores a tap aimed at Stop
+  await press('Start hold','hold')
+  await page.type('amount','25')
+  await page.jump(27000) // woken after the whole hold
+  await until('the late hold to end',`${hold} === 'Complete'`)
+  await buzzed('one cue, not the start and the end together',[restBuzz])
+  await expect('the edit made during the hold',amount,'25')
+
+  await press('Done')
+  await until('the rest timer',resting)
+  await buzzed('a tick for the set',['20'])
+  await page.tab('list') // the Train panel is out of sight, the announcement must not be
+  await page.jump(60000)
+  await until('the rest to end',`${stored}.workout.restEndsAt === null`)
+  await buzzed('the end of the rest',[restBuzz])
+  await expect('that the end is announced outside the hidden panel',
+    `[/set 2 of 2/.test(document.querySelector('#live').textContent), !document.querySelector('#live').closest('[inert],[hidden],ui-tabs-panel')]`,[true,true])
+
+  await page.tab('train')
+  await press('Done')
+  await until('the rest before the next exercise',resting)
+  await buzzed('a double tick for the last set of an exercise',['20,60,20'])
+  await page.jump(600000)
+  await until('a rest that ran out long ago to end',`${stored}.workout.restEndsAt === null`)
+  await buzzed('no late alert',[])
+
+  await press('Done')
+  await until('the rest timer for the squat',resting)
+  const track = `navigator.mediaSession.metadata?.title ?? null`
+  await expect('the rest on the lock screen',track,'Rest')
+  await buzzed('a tick for the squat set',['20'])
+  // Muted in another tab, whose storage event has not arrived yet.
+  await press('Undo','undo')
+  await buzzed('a tick for Undo',['20'])
+  await run(`{ const data = ${stored}; data.settings.vibration = false; localStorage.ironatomy = JSON.stringify(data) }`)
+  await press('Done')
+  await until('the rest timer after muting elsewhere',resting)
+  await buzzed('silence once muted elsewhere',[])
+  await run(`{ const data = ${stored}; data.settings.vibration = true; localStorage.ironatomy = JSON.stringify(data); dispatchEvent(new StorageEvent('storage',{ key:'ironatomy' })) }`)
+
+  await click('the menu button',menu)
+  await click('"Settings and backup"',`document.querySelector('ui-menu-item[value="settings"]')`)
+  await expect('the vibration switch on a touch device',`!document.querySelector('#vibration-row').hidden`,true)
+  await click('"Workout sounds"',`document.querySelector('#sound')`)
+  await expect('no lock screen track without sound',`[${track},${stored}.settings.sound,document.querySelector('#lock-screen').disabled]`,[null,false,true])
+  await click('"Vibration"',`document.querySelector('#vibration')`)
+  await expect('vibration switched off',`${stored}.settings.vibration`,false)
+}
+
 async function update(page: Page) {
   const { run, until, expect, click } = page
   await page.open()
@@ -493,12 +566,13 @@ async function update(page: Page) {
 
 // The longest come first, so that none is left to run alone at the end.
 const groups: [name: string,run: (page: Page) => Promise<void>,state?: object,path?: string][] = [
-  ['training',training,state({ settings:{ unit:'kg', theme:'auto', sound:true, lockScreen:true } })],
+  ['training',training,state({ settings:{ unit:'kg', theme:'auto', sound:true, vibration:true, lockScreen:true } })],
   ['player',player,state()],
   ['first visit and offline',firstVisit],
   ['last set, theme and blocked storage',lastSet,state({ workout:workout(squat(1)) })],
   ['other tab',otherTab,state({ workout:workout(squat(3),squat(3)) })],
   ['update',update,state(),'update/'],
+  ['feedback',feedback,state({ settings:{ unit:'kg', theme:'auto', sound:true, vibration:true, lockScreen:true }, workout:workout({ id:'plank', sets:2, reps:null, holdSeconds:20, perSide:false, restSeconds:60 },squat(2)) })],
 ]
 
 try {

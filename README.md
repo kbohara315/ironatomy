@@ -12,11 +12,11 @@ Start with the [video production guide](video/README.md). It includes the topic 
 
 The sheet is always open and has three tabs: **Train**, **Exercises** and **How to**. On a phone, drag the handle to switch between a low, half and full sheet. On a wide screen or a landscape phone it is a side panel. The player has play, previous and next, a timeline, speed and loop.
 
-- **Train** offers to set up a weekly plan from your profile, then shows the session that is due, the week's goal and a map of the muscles trained this week. In a session, weight and reps are filled in from last time. Press Done after each set and the rest timer starts by itself. Undo takes back the last set until you finish. A session survives a reload.
+- **Train** offers to set up a weekly plan from your profile, then shows the session that is due, the week's goal and a map of the muscles trained this week. In a session, weight and reps are filled in from last time. Press Done after each set and the rest timer starts by itself. Undo takes back the last set until you finish. A session survives a reload. Timed holds have a Start hold timer with a 5 second lead-in. A tone marks the end of a rest or hold and a finished workout, and Android phones also vibrate for those and for logged sets.
 - **Exercises** lists the exercises of one body area, grouped by movement, with search and an equipment filter. Tap an exercise to play it.
 - **How to** shows the steps and the muscles worked, in red for primary and amber for supporting. Tap a muscle, here or on the body, to find the exercises that train it.
 - The **View** popover switches between muscles and skeleton and between the male and female body, and has muscle labels, panning, zoom and reset. The female body downloads the first time it is chosen.
-- The menu has **My plan**, **Profile**, sharing and help. **Settings and backup** has the weight unit, theme, rest sound and an optional rest timer on the lock screen. That timer is an audio track, because phones stop a hidden page's own timers, so other music pauses while it plays. Plans and workouts stay in this browser, so save a backup file there to keep or move them.
+- The menu has **My plan**, **Profile**, sharing and help. **Settings and backup** has the weight unit, theme, workout sounds, vibration and an optional rest timer on the lock screen, which needs workout sounds. That timer is an audio track, because phones stop a hidden page's own timers, so other music pauses while it plays. Plans and workouts stay in this browser, so save a backup file there to keep or move them.
 - Settings also offers to install the app where the browser supports it, and explains the steps in Safari on iPhone and iPad. The app works offline, and offers a new version when one is ready.
 - Every exercise has its own link (`#exercise_id`), and the back button returns to the previous exercise.
 
@@ -32,6 +32,7 @@ The sheet is always open and has three tabs: **Train**, **Exercises** and **How 
 - `src/motion.ts` holds the standing pose. `tools/fits.ts` works out every exercise's camera position during the build.
 - `node tools/thumbs.ts` redraws the exercise pictures in `public/thumbs/`; it needs Chrome. Run it after changing a clip. `node tools/measure.ts` times a production build.
 - `src/sw.ts` saves the app for offline use. The build fills in its file list and version. `src/offline.ts` registers it and offers a waiting version in the app; accepting it reloads every open tab.
+- `src/feedback.ts` makes every sound and vibration: call `unlock()` inside a tap, then `signal()` with a cue. `workoutCue()` in `src/workout.ts` picks the cue from the change that was actually saved.
 - `src/train.ts` draws the Train tab, `src/workout.ts` holds the steps of a session, `src/training.ts` works out suggestions and weekly sets from the history, and `src/library.ts` checks, loads and saves the stored state.
 - `public/manifest.webmanifest` has no `id` on purpose: browsers then use the start address, as existing installs do. An `id` of `./` would resolve to the root of the domain, not to the sub-path.
 - These are educational approximations. Targets vary with technique and resistance. The animation illustrates joint movement and does not simulate tissue deformation or individual muscle force.

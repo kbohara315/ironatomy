@@ -144,6 +144,8 @@
     </ui-drawer-content>
   </ui-drawer>
 
+  <p id="live" class="sr" aria-live="polite" aria-atomic="true"></p>
+
   <ui-dialog id="about">
     <ui-dialog-backdrop hidden></ui-dialog-backdrop>
     <ui-dialog-content hidden>
@@ -153,7 +155,7 @@
         <dt>Move the body</dt><dd>Drag to rotate, pinch or scroll to zoom, and drag with two fingers or the right mouse button to pan.</dd>
         <dt>Inspect</dt><dd>Tap a muscle or bone to name it and find its exercises. Tap empty space to clear it.</dd>
         <dt>Colors</dt><dd>Red marks the main muscles of an exercise and amber the supporting ones. The weekly map fills in green as you train.</dd>
-        <dt>Train</dt><dd>Start the session that is due. Set the weight and reps, then press Done after each set. The rest timer starts by itself, and Undo takes back the last set.</dd>
+        <dt>Train</dt><dd>Start the session that is due. Set the weight and reps, then press Done after each set. The rest timer starts by itself, and Undo takes back the last set. For a hold such as a plank, Start hold counts 5 seconds to get ready, then times it.</dd>
         <dt>Your data</dt><dd>Everything stays in this browser. Save a backup file under Settings and backup.</dd>
         <dt>Keyboard</dt><dd>Space plays or pauses, the arrow keys change exercise, 1, 2 and 3 turn the body, and / searches.</dd>
       </dl>
@@ -179,9 +181,11 @@
           <ui-segmented-control-item value="light">Light</ui-segmented-control-item>
           <ui-segmented-control-item value="dark">Dark</ui-segmented-control-item>
         </ui-segmented-control></div>
-      <label class="switch"><input type="checkbox" role="switch" id="sound">Sound when rest ends</label>
+      <label class="switch"><input type="checkbox" role="switch" id="sound" aria-describedby="sound-text">Workout sounds</label>
+      <p id="sound-text">Sounds when a rest or hold ends and when you finish a workout.</p>
+      <label class="switch" id="vibration-row" hidden><input type="checkbox" role="switch" id="vibration">Vibration</label>
       <label class="switch"><input type="checkbox" role="switch" id="lock-screen" aria-describedby="lock-screen-text">Rest timer on the lock screen</label>
-      <p id="lock-screen-text">Shows the rest on a locked phone and sounds when it ends. Other music pauses while you rest.</p>
+      <p id="lock-screen-text">Shows the rest on a locked phone and sounds when it ends. Needs Workout sounds. Other music pauses while you rest.</p>
       <h2>Backup</h2>
       <p>Your plan and workouts live only in this browser. Clearing site data deletes them.</p>
       <div class="setting-buttons">

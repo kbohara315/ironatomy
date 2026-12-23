@@ -1,5 +1,6 @@
 // Guided workout state, saved as is. `set` counts completed sets of the current exercise and `done` those of the session.
 // index === exercises.length means complete. Every change returns a new object; no change returns the same one.
+import type { Cue } from './feedback.ts'
 import type { HistoryEntry, SetLog, Workout, WorkoutItem } from './types.ts'
 
 export const isComplete = (w: Workout) => w.index >= w.exercises.length
@@ -71,3 +72,17 @@ export function move(w: Workout, direction: number): Workout {
 export const loggedItems = (w: Pick<Workout, 'exercises'>) => w.exercises.flatMap(({ id, log }) => log?.length ? [{ id, sets:log }] : [])
 export const historyEntry = (w: Workout, now: number): HistoryEntry =>
   ({ day:w.day, label:w.label, at:now, seconds:Math.max(0, Math.round((now - w.startedAt) / 1000)), sets:w.done!, items:loggedItems(w) })
+
+// Feedback describes the accepted transition, never the tap that requested it.
+export function workoutCue(before: Workout | null, after: Workout | null, now: number, saved: boolean): Cue | null {
+  if (!before || !after || before === after || before.startedAt !== after.startedAt) return null
+  if (!isComplete(before) && isComplete(after)) {
+    if (!saved) return null
+    return after.exercises.every(item => (item.logged ?? 0) >= item.sets) ? 'finish' : 'tick'
+  }
+  if ((after.done ?? 0) > (before.done ?? 0))
+    return after.set >= before.exercises[before.index].sets ? 'double' : 'tick'
+  if ((after.done ?? 0) < (before.done ?? 0)) return 'tick'
+  if (before.restEndsAt !== null && after.restEndsAt === null && now >= before.restEndsAt && now - before.restEndsAt <= 5000) return 'rest'
+  return null
+}

@@ -1,5 +1,6 @@
 // The Settings and backup dialog.
 import { ask } from './ask.ts'
+import { unlock } from './feedback.ts'
 import { KEY, mergeBackup, parseBackup } from './library.ts'
 import type { SavedState, Settings } from './types.ts'
 
@@ -27,13 +28,16 @@ export function applyTheme(theme: Settings['theme']): void {
 
 export function initSettings({ get, set, restore, resetProfile, message }: SettingsActions): { render(): void } {
   const unit = $<UI['ui-segmented-control']>('#unit'), theme = $<UI['ui-segmented-control']>('#theme')
-  const sound = $<HTMLInputElement>('#sound'), lockScreen = $<HTMLInputElement>('#lock-screen'), file = $<HTMLInputElement>('#import-file')
+  const sound = $<HTMLInputElement>('#sound'), vibration = $<HTMLInputElement>('#vibration'), vibrationRow = $('#vibration-row'), lockScreen = $<HTMLInputElement>('#lock-screen'), file = $<HTMLInputElement>('#import-file')
   const render = () => {
     const { settings } = get()
     unit.value = settings.unit
     theme.value = settings.theme
     sound.checked = settings.sound
+    vibration.checked = settings.vibration
+    vibrationRow.hidden = !('vibrate' in navigator && matchMedia('(pointer: coarse)').matches)
     lockScreen.checked = settings.lockScreen
+    lockScreen.disabled = !settings.sound
   }
   unit.addEventListener('valuechange', e => set({ unit:e.detail.value as Settings['unit'] }))
   theme.addEventListener('valuechange', e => {
@@ -41,7 +45,8 @@ export function initSettings({ get, set, restore, resetProfile, message }: Setti
     set({ theme:value })
     applyTheme(value)
   })
-  sound.onchange = () => set({ sound:sound.checked })
+  sound.onchange = () => { if (sound.checked) unlock(); set({ sound:sound.checked }); lockScreen.disabled = !sound.checked }
+  vibration.onchange = () => set({ vibration:vibration.checked })
   lockScreen.onchange = () => set({ lockScreen:lockScreen.checked })
 
   $('#export').onclick = () => {

@@ -15,7 +15,7 @@ import { exercises, groups, searchScore } from './exercises.ts'
 import { equipment, idFromHash, load, remember, save, sections } from './library.ts'
 import { alternatives, buildPlan, recommend } from './recommendations.ts'
 import { nextDay } from './history.ts'
-import { addRest, endRest, finish, historyEntry, isComplete, logSet, move, startWorkout, swap, tick as tickWorkout, undoSet } from './workout.ts'
+import { addRest, endRest, finish, historyEntry, isComplete, logSet, move, startWorkout, swap, tick as tickWorkout, undoSet, workoutCue } from './workout.ts'
 import { heat, weeklySets } from './training.ts'
 import { createTrain } from './train.ts'
 import { applyTheme, initSettings } from './settings.ts'
@@ -23,7 +23,7 @@ import { initInstall } from './install.ts'
 import { startOffline } from './offline.ts'
 import { ask } from './ask.ts'
 import { bindKeys } from './keys.ts'
-import { cued, prime, restCue, restTrack, tracks } from './cue.ts'
+import { unlock, signal, restTrack, tracks } from './feedback.ts'
 import type { Body, CameraView, Exercise, Highlight, Layer, Plan, Profile, SavedState, Workout } from './types.ts'
 let saveFailureShown = false, saveFailureToast: string | undefined
 const saveState = (state: SavedState) => {
@@ -310,20 +310,23 @@ const train = createTrain($('#train'), {
   setup:editProfile,
   openPlan:() => onceLoaded(showMyPlan),
   start:day => onceLoaded(() => beginWorkout(day)),
+  holdStart:() => { if (saved.settings.sound) unlock() },
+  holdCue:() => signal('rest', saved.settings),
   map:kind => { map = kind; showOverview(); paintTrain() },
-  log:entry => { if (saved.settings.sound) prime(); updateWorkout(w => w && logSet(w, Date.now(), entry)) },
+  log:entry => { if (saved.settings.sound) unlock(); updateWorkout(w => w && logSet(w, Date.now(), entry)) },
   skipRest:() => updateWorkout(w => w && endRest(w)),
-  addRest:seconds => updateWorkout(w => w && addRest(w, seconds)),
+  addRest:seconds => { if (saved.settings.sound) unlock(); updateWorkout(w => w && addRest(w, seconds)) },
   undo:() => updateWorkout(w => w && undoSet(w)),
   alternatives:() => saved.workout ? alternatives(saved.workout.exercises[saved.workout.index], saved.profile ?? { gear }, exercises, saved.workout.exercises.map(item => item.id)) : [],
   swap:item => updateWorkout(w => w && swap(w, item)),
   finish:() => {
+    if (saved.settings.sound) unlock()
     updateWorkout(w => w && finish(w))
     navigator.storage?.persist?.().catch(() => {}) // a request: the browser may still clear the data
   },
   discard:() => updateWorkout(() => null),
   close:() => updateWorkout(() => null),
-})
+}, $('#live'))
 function paintTrain() {
   state.session = session()
   $('#name').ariaLive = state.session === 'active' ? 'off' : 'polite' // the Train panel announces the session
@@ -374,24 +377,29 @@ const stepOf = (w: Workout | null) => w && [w.startedAt, w.index, w.exercises[w.
 // A tap counts for the step it was aimed at, or not at all. auto: the rest timer made the change, not a tap.
 function updateWorkout(change: (w: Workout | null) => Workout | null, auto = false) {
   const seen = stepOf(saved.workout), stored = load(), failing = saveFailureShown
-  if (!failing && !stored.readOnly && stored.setup !== 'first') saved = { ...saved, workout:stored.workout, history:stored.history }
+  if (!failing && !stored.readOnly && stored.setup !== 'first') saved = { ...saved, workout:stored.workout, history:stored.history, settings:stored.settings }
   const before = saved.workout, moved = stepOf(before) !== seen, next = moved ? before : change(before)
   if (moved) persist({ workout:before }) // after the clock was set back, load() changes the times every time and every tap would look late
+  let didSave = false
   if (next !== before) {
     // Ending early and starting another workout also end this one, and its logged sets still count.
     const ended = (before && !isComplete(before) && (next?.startedAt !== before.startedAt ? before : isComplete(next!) ? next : null)) as Workout | null // false acts as null below
     saved = { ...saved, workout:next, history:ended?.done ? [historyEntry(ended, Date.now()), ...saved.history].slice(0, 100) : saved.history }
-    if (!persist({ workout:next }) && failing && ended?.done) toast('This workout could not be saved.')
+    didSave = persist({ workout:next })
+    if (!didSave && failing && ended?.done) toast('This workout could not be saved.')
   }
+  const cue = workoutCue(before, next, Date.now(), didSave)
+  if (cue && (cue !== 'rest' || auto)) signal(cue, saved.settings, before?.restEndsAt ?? undefined)
   const id = workoutId(next)
   if (model && id && next !== before && (next!.startedAt !== before?.startedAt || next!.index !== before!.index || id !== workoutId(before))) pick(id, 'replace', !(auto && reduced))
   paintTrain()
   if (!auto) lockScreen()
   if (state.tab === 'train' && session() !== 'active' && (moved || next !== before)) matchStage()
+  return { before, after:next, saved:didSave }
 }
 function lockScreen() {
   const w = saved.workout, item = w?.exercises[w.index], next = item && w!.set >= item.sets ? w!.exercises[w!.index + 1] : item
-  restTrack(saved.settings.lockScreen && w && next ? w.restEndsAt : null,
+  restTrack(saved.settings.sound && saved.settings.lockScreen && w && next ? w.restEndsAt : null,
     next && `Next: ${exercises[next.id].name}, set ${(next === item ? w!.set : next.logged ?? 0) + 1} of ${next.sets}`, () => updateWorkout(w => w && endRest(w)))
 }
 async function beginWorkout(day: number) {
@@ -399,7 +407,7 @@ async function beginWorkout(day: number) {
   const items = getPlan(saved.profile).days[day], running = saved.workout
   if (!items?.exercises.length) return
   if (running?.done && !isComplete(running) && !await ask({ title:'End the current workout?', text:`Its ${running.done} logged ${running.done === 1 ? 'set' : 'sets'} will be saved.`, yes:'Save and start new', no:'Keep going' })) return
-  if (saved.settings.sound) prime()
+  if (saved.settings.sound) unlock()
   tabs.value = state.tab = 'train'
   updateWorkout(() => startWorkout(items, day, Date.now()))
 }
@@ -427,7 +435,7 @@ function adopt() {
   applyTheme(saved.settings.theme)
   settings.render()
   paintTrain()
-  if (!tracks(saved.workout?.restEndsAt ?? null)) restTrack(null) // the tab that started a rest plays it
+  if (!saved.settings.sound || !saved.settings.lockScreen || !tracks(saved.workout?.restEndsAt ?? null)) restTrack(null) // the tab that started a rest plays it
   if (state.tab === 'train' && !dialogOpen && (stepOf(saved.workout) !== before || !!saved.profile !== planned)) matchStage()
 }
 addEventListener('storage', e => { if (e.key === 'ironatomy') adopt() })
@@ -450,9 +458,7 @@ function countdown() {
   if (trainTab.ariaLabel !== name) trainTab.ariaLabel = name
   if (end !== null) restTimer = setInterval(() => {
     if (Date.now() < end) return show()
-    navigator.vibrate?.(300)
-    if (saved.settings.sound && !cued(end)) restCue()
-    updateWorkout(w => w && tickWorkout(w, Date.now()), true)
+    updateWorkout(w => w && w.startedAt === workout?.startedAt && w.restEndsAt === end ? tickWorkout(w, Date.now()) : w, true)
   }, 250)
 }
 // The screen stays on during a session. The browser drops the lock when the page hides, so it is asked for again.
@@ -538,10 +544,13 @@ addEventListener('popstate', () => {
     if (state.tab === 'train') goTo('details')
   }
 })
-function step(direction: number) {
+function step(direction: number, swiped = false) {
   const workout = saved.workout
   if (workout && !isComplete(workout) && active === workoutId(workout)) { // not while browsing another exercise; a swipe never finishes a workout
-    if (direction < 0 || workout.index < workout.exercises.length - 1) updateWorkout(w => w && move(w, direction))
+    if (direction < 0 || workout.index < workout.exercises.length - 1) {
+      const result = updateWorkout(w => w && move(w, direction))
+      if (swiped && result.before && result.after && result.before.index !== result.after.index) signal('tick', saved.settings)
+    }
     return
   }
   if (model && ids.length) pick(ids[ids.includes(active) ? (ids.indexOf(active) + direction + ids.length) % ids.length : 0], 'replace')
@@ -554,7 +563,7 @@ player.onpointerdown = e => { if (e.isPrimary) swipe = (e.target as Element).clo
 document.addEventListener('pointerup', e => {
   if (e.pointerId !== swipe?.pointerId) return
   const x = e.clientX - swipe?.clientX!, y = e.clientY - swipe?.clientY!
-  if (Math.abs(x) > Math.max(48, 2 * Math.abs(y))) step(x < 0 ? 1 : -1)
+  if (Math.abs(x) > Math.max(48, 2 * Math.abs(y))) step(x < 0 ? 1 : -1, true)
   swipe = null
 })
 document.addEventListener('pointercancel', e => { if (e.pointerId === swipe?.pointerId) swipe = null })
@@ -699,7 +708,8 @@ const settings = initSettings({
     persist({ settings:saved.settings })
     applyTheme(saved.settings.theme)
     paintTrain()
-    lockScreen()
+    // Only these two may start the track: a unit or theme change in a second tab must not play the same rest twice.
+    if ('sound' in change || 'lockScreen' in change) lockScreen()
   },
   restore:next => {
     const done = saveState(next)
@@ -823,7 +833,7 @@ async function init() {
   renderList()
   updateWorkout(w => w && tickWorkout(w, Date.now()), true) // a rest may have ended while the app was closed; this also paints the tab
   try {
-    viewer = createViewer(select, view => { views.value = ['front', 'side', 'back'].includes(view!) ? view! : null })
+    viewer = createViewer(id => { if (id && muscles[id] && id !== selected) signal('tap', saved.settings); select(id) }, view => { views.value = ['front', 'side', 'back'].includes(view!) ? view! : null })
     cover()
   } catch (error) {
     return failed(error, 'Unable to start 3D. Enable WebGL 2 and reload.')

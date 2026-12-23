@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { load, save } from '../src/library.ts'
-import { addRest, endRest, finish, historyEntry, isComplete, latestSet, loggedItems, logSet, move, startWorkout, swap, tick, undoSet } from '../src/workout.ts'
+import { addRest, endRest, finish, historyEntry, isComplete, latestSet, loggedItems, logSet, move, startWorkout, swap, tick, undoSet, workoutCue } from '../src/workout.ts'
 import type { Workout, WorkoutItem } from '../src/types.ts'
 
 const day = { label:'Full body A', exercises:[{ id:'a', sets:2, restSeconds:60 }, { id:'b', sets:1, restSeconds:30 }] as WorkoutItem[] } // only the fields these steps read
@@ -157,4 +157,23 @@ test('no order of steps loses, invents or misplaces a set', () => {
     }
   }
   assert.ok(Object.values(seen).every(n => n > 50), JSON.stringify(seen))
+})
+
+test('feedback follows accepted workout transitions', () => {
+  const start = startWorkout(day, 0, 1000), first = logSet(start, 2000), second = logSet(endRest(first), 70000)
+  const last = logSet(endRest(second), 140000), complete = finish(last)
+  assert.equal(workoutCue(start, start, 1000, false), null)
+  assert.equal(workoutCue(start, first, 2000, true), 'tick')
+  assert.equal(workoutCue(endRest(first), second, 70000, true), 'double')
+  assert.equal(workoutCue(first, undoSet(first), 3000, true), 'tick')
+  assert.equal(workoutCue(first, tick(first, 62000), 62000, true), 'rest')
+  assert.equal(workoutCue(first, tick(first, 67000), 67000, true), 'rest')
+  assert.equal(workoutCue(first, tick(first, 67001), 67001, true), null)
+  assert.equal(workoutCue(first, addRest(first, 15), 62000, true), null)
+  assert.equal(workoutCue(start, move(start, 1), 1000, true), null)
+  assert.equal(workoutCue(last, complete, 140000, true), 'finish')
+  assert.equal(workoutCue(last, complete, 140000, false), null)
+  assert.equal(workoutCue(first, finish(first), 3000, true), 'tick')
+  assert.equal(workoutCue(start, null, 1000, true), null)
+  assert.equal(workoutCue(start, startWorkout(day, 0, 2000), 2000, true), null)
 })
