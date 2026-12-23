@@ -7,10 +7,11 @@ type Held = Extract<LinePoint, { id: string }>
 
 // Gym equipment for choreographed clips. Sizes are in metres and lengths run along local x.
 const metal = (color: number,roughness=.45,metalness=.35) => new T.MeshStandardMaterial({ color, roughness, metalness })
+// Light enough to show on the dark stage as well.
 const materials = {
-  steel: metal(0xb4b8bf,.34,.5), iron: metal(0x3b3e45,.6), frame: metal(0x5b6069,.55),
-  pad: metal(0x4a4d57,.8,0), wood: metal(0xb59a78,.85,0), rope: metal(0x77706a,.95,0),
-  band: metal(0x2f7f86,.6,0), cable: metal(0x2c2e33,.6),
+  steel: metal(0xb4b8bf,.34,.5), iron: metal(0x62666f,.6), frame: metal(0x7b818b,.55),
+  pad: metal(0x5d616c,.8,0), wood: metal(0xb59a78,.85,0), rope: metal(0x77706a,.95,0),
+  band: metal(0x2f7f86,.6,0), cable: metal(0x747881,.6),
 }
 const geometries = new Map<string, { value: T.BufferGeometry, refs: number }>()
 const geometry = (key: string, create: () => T.BufferGeometry) => {

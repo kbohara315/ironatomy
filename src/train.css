@@ -1,0 +1,88 @@
+/* The Train tab. style.css lays out #train itself. */
+#train { font-size: 15px; line-height: 1.4 }
+.train-view { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px }
+.train-view h2 { margin: 0 }
+.train-view :is(ul, li) { margin: 0; padding: 0; list-style: none }
+.train-view > :is(h2, .train-row:has(h2)):not(:first-child, .train-headline) { margin-top: 16px }
+.train-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0 }
+.train-note { color: var(--muted); font-size: 14px }
+
+/* Buttons */
+#train .train-primary { flex: 1; width: 100%; min-height: 56px; padding: 0 16px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font: 750 18px var(--display); transition: transform .1s }
+#train .train-secondary { flex: none; min-height: 56px; padding: 0 18px; border: 1px solid var(--line); border-radius: var(--radius); font-weight: 650 }
+#train .train-soft { border: 1px solid var(--tint-line); background: var(--tint); color: var(--accent-ink) }
+#train :is(.train-primary, .train-step):active { transform: scale(.97) }
+#train .train-primary:focus-visible { outline-color: var(--ink); outline-offset: 2px }
+.train-confirm > button { flex: 1!important }
+.train-quiets { justify-content: flex-start; margin: -4px 0 }
+.train-quiet { flex: none; padding: 0 12px; border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 650 }
+.train-quiet[data-key=end] { margin-left: auto }
+
+/* Today */
+.train-goal { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; white-space: nowrap }
+.train-dots { display: flex; flex: none; gap: 5px }
+.train-dots i { width: 11px; height: 11px; border: 2px solid var(--muted); border-radius: 50% }
+.train-dots .on { border-color: var(--heat); background: var(--heat) }
+.train-preview { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none }
+.train-preview li { flex: 0 0 72px; font-size: 12px; line-height: 1.25; text-align: center; overflow-wrap: anywhere }
+.train-preview span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px }
+.train-view img { width: 56px; height: 56px; border-radius: 10px; background: var(--thumb); object-fit: cover }
+.train-preview img { display: block; margin: auto }
+
+/* Weekly sets and lists */
+.train-track { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden }
+.train-track i { display: block; height: 100%; background: var(--heat); transform: scaleX(var(--fill, 0)); transform-origin: left }
+.train-muscles { display: grid; gap: 6px; font-size: 14px }
+.train-muscles li { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 72px; gap: 10px; align-items: center }
+.train-muscles li > :last-child { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums }
+.train-lines li { display: grid; padding: 8px 0; border-bottom: 1px solid var(--line) }
+.train-lines li:last-child { border-bottom: 0 }
+.train-lines span { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums }
+
+/* A set */
+.train-headline { font-size: 24px; line-height: 1.2 }
+.train-headline span { color: var(--muted); font-size: 16px; font-weight: 650; letter-spacing: 0 }
+.train-steppers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 10px }
+.train-stepper { display: flex; align-items: stretch; gap: 2px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised) }
+#train .train-step { flex: none; width: 48px; height: 64px; border-radius: var(--radius); touch-action: manipulation }
+.train-stepper label { display: grid; flex: 1; min-width: 0; align-content: center; text-align: center; border-radius: var(--radius); cursor: text }
+.train-stepper label:focus-within { outline: 3px solid var(--accent); outline-offset: -3px }
+.train-stepper input { width: 100%; height: 36px; padding: 0; border: 0; outline: 0!important; background: none; text-align: center; font: 800 26px/1 var(--num); font-variant-numeric: tabular-nums }
+.train-stepper span { color: var(--muted); font-size: 13px; line-height: 1.2 }
+
+/* Rest */
+.train-logged { flex: 1; min-width: 0 }
+.train-timer { text-align: center; font: 800 72px/1 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -2px }
+.train-timer + .train-track i { background: var(--accent) }
+.train-next { justify-content: flex-start; gap: 12px; text-align: left; font-size: 14px; color: var(--muted) }
+div.train-next { display: flex; align-items: center }
+.train-next strong { display: block; color: var(--ink); font-size: 15px }
+#train .train-swaps { display: grid; gap: 6px }
+.train-swaps button { width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius) }
+
+/* Summary */
+.train-stats { display: flex; gap: 24px; color: var(--muted) }
+.train-stats strong { display: block; color: var(--ink); font: 800 28px/1.1 var(--num); font-variant-numeric: tabular-nums }
+
+@media (prefers-reduced-motion: no-preference) {
+  .train-dots .new { animation: train-dot .35s cubic-bezier(.2,.9,.3,1.2) }
+  .train-timer + .train-track i { transition: transform .25s linear }
+}
+@keyframes train-dot { from { transform: scale(.3); background: transparent } 60% { transform: scale(1.45) } }
+#train { overflow-anchor: none } /* a redraw starts at the top */
+
+/* Short phones, or any with the browser's bars showing: the main button never leaves the screen. */
+@media (max-height: 700px) and (orientation: portrait) {
+  .train-view { gap: 6px }
+  .train-timer { font-size: 44px }
+  .train-headline { font-size: 21px }
+  #train .train-step { height: 54px }
+  #train :is(.train-primary, .train-secondary) { min-height: 48px }
+  .train-view > :is(.train-primary, .train-row:has(> .train-primary)) { position: sticky; bottom: 8px; z-index: 1 }
+  .train-view > .train-row:has(> .train-primary) { background: var(--surface) }
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  .train-timer { font-size: 30px }
+  #train .train-step { height: 46px }
+  .train-stepper input { height: 28px; font-size: 22px }
+}

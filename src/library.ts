@@ -1,7 +1,9 @@
 import { exercises, groups } from './exercises.ts'
-import type { HistoryEntry, Profile, SavedState, Workout, WorkoutItem } from './types.ts'
+import { historyEntry, isComplete, loggedItems } from './workout.ts'
+import type { HistoryEntry, LoggedItem, Profile, SavedState, SetLog, Settings, Workout, WorkoutItem } from './types.ts'
 
-const KEY = 'ironatomy', MAX_RECENT = 8
+export const KEY = 'ironatomy'
+const MAX_RECENT = 8
 export const equipment = [...new Set(Object.values(exercises).flatMap(e => e.equipment))].sort()
 const known = (id: unknown): id is string => typeof id === 'string' && Object.hasOwn(exercises, id)
 export const STEP_ORDER = ['body','level','goal','focus','gear','schedule','about','review']
@@ -48,6 +50,10 @@ const text = (value: unknown): value is string => typeof value === 'string' && v
 const item = (x: unknown): x is WorkoutItem => object(x) && known(x.id) && whole(x.sets,1,20) && typeof x.perSide === 'boolean' && (x.logged === undefined || whole(x.logged,0,x.sets)) && whole(x.restSeconds,0,3600)
   && (x.reps === null || Array.isArray(x.reps) && x.reps.length === 2 && whole(x.reps[0],1,1000) && whole(x.reps[1],x.reps[0],1000))
   && (x.holdSeconds === null || whole(x.holdSeconds,1,3600)) && (x.reps !== null || x.holdSeconds !== null)
+const setLogs = (x: unknown, max: number): x is SetLog[] => Array.isArray(x) && x.length <= max && x.every(set => Array.isArray(set) && set.length === 2
+  && (set[0] === null || Number.isFinite(set[0]) && set[0] >= 0 && set[0] <= 1000) && whole(set[1],0,3600))
+const cleanItems = (list: unknown): LoggedItem[] => (Array.isArray(list) ? list as unknown[] : [])
+  .flatMap(x => object(x) && known(x.id) && setLogs(x.sets,20) && x.sets.length ? [{ id:x.id, sets:x.sets }] : []).slice(0, 50)
 function cleanWorkout(w: unknown): Workout | null {
   if (!object(w) || !whole(w.day,0,6) || !text(w.label)) return null
   const { day, label, index, set, done, restEndsAt, startedAt } = w, list = w.exercises, now = Date.now()
@@ -56,19 +62,31 @@ function cleanWorkout(w: unknown): Workout | null {
   if (done !== undefined && !whole(done,0,1000)) return null
   if (!Number.isFinite(startedAt)) return null
   if (restEndsAt !== null && !(Number.isFinite(restEndsAt) && (restEndsAt as number) > 0)) return null
-  const exercisesList: WorkoutItem[] = list.map(({ id, sets, reps, holdSeconds, perSide, restSeconds, logged }) => ({ id, sets, reps: reps && [...reps], holdSeconds, perSide, restSeconds, ...(logged !== undefined && { logged }) }))
+  const exercisesList: WorkoutItem[] = list.map(({ id, sets, reps, holdSeconds, perSide, restSeconds, logged, log }) =>
+    ({ id, sets, reps: reps && [...reps], holdSeconds, perSide, restSeconds, ...(logged !== undefined && { logged }), ...(setLogs(log,sets) && { log }) }))
   // A clock set back must not lose the session: no start in the future, no rest longer than the item's own.
-  const rest = restEndsAt === null ? null : Math.min(restEndsAt as number, now + (list[index] ?? list.at(-1)!).restSeconds * 1000)
-  const logged = () => list.reduce((sum, x, i) => sum + (i === index ? set : x.logged ?? 0), 0)
-  return { day, label, exercises:exercisesList, index, set, done: done ?? logged(), restEndsAt:rest, startedAt:Math.min(startedAt as number, now) }
+  const rest = restEndsAt === null || !set || index === list.length ? null : Math.min(restEndsAt as number, now + (list[index] ?? list.at(-1)!).restSeconds * 1000)
+  const setsAt = (i: number): number => i === index ? set : exercisesList[i].logged ?? 0
+  const logged = () => list.reduce((sum, _, i) => sum + setsAt(i), 0)
+  // Undo would get stuck on a trail that names a set nobody logged.
+  const trail = Array.isArray(w.trail) && w.trail.every(i => whole(i,0,list.length - 1)) && list.every((_, i) => (w.trail as number[]).filter(x => x === i).length <= setsAt(i)) ? w.trail as number[] : null
+  return { day, label, exercises:exercisesList, index, set, done: done ?? logged(), restEndsAt:rest, startedAt:Math.min(startedAt as number, now), ...(trail && { trail }) }
 }
 // Newest first, one entry per `at`; the first copy wins.
 function cleanHistory(list: unknown): HistoryEntry[] {
   const byTime = new Map<number, HistoryEntry>()
   for (const x of (Array.isArray(list) ? list : []) as unknown[])
-    if (object(x) && whole(x.day,0,6) && text(x.label) && whole(x.at,1,8.64e15) && whole(x.seconds,0,1e7) && whole(x.sets,0,1000) && !byTime.has(x.at))
-      byTime.set(x.at, { day:x.day, label:x.label, at:x.at, seconds:x.seconds, sets:x.sets })
+    if (object(x) && whole(x.day,0,6) && text(x.label) && whole(x.at,1,8.64e15) && whole(x.seconds,0,1e7) && whole(x.sets,0,1000) && !byTime.has(x.at)) {
+      const items = cleanItems(x.items)
+      byTime.set(x.at, { day:x.day, label:x.label, at:x.at, seconds:x.seconds, sets:x.sets, ...(items.length && { items }) })
+    }
   return [...byTime.values()].sort((a, b) => b.at - a.at).slice(0, MAX_HISTORY)
+}
+
+function cleanSettings(value: unknown): Settings {
+  const { unit, theme, sound, lockScreen } = object(value) ? value : {}
+  return { unit: unit === 'kg' || unit === 'lb' ? unit : globalThis.navigator?.language === 'en-US' ? 'lb' : 'kg',
+    theme: theme === 'light' || theme === 'dark' ? theme : 'auto', sound: typeof sound === 'boolean' ? sound : true, lockScreen: lockScreen === true }
 }
 
 const written = new WeakMap<Pick<Storage, 'getItem'>, string>()
@@ -85,7 +103,7 @@ const localStore = (): Storage | undefined => { try { return globalThis.localSto
 export function load(storage: Pick<Storage, 'getItem'> | undefined = localStore()): SavedState {
   let saved: Record<string, unknown> | undefined, raw: string | null | undefined
   try { raw = storage?.getItem(KEY); saved = JSON.parse(raw as string) } catch {}
-  const base = clean(saved), state: SavedState = { ...base, version:1, workout:null, history:[], profile:null, draft:null, setup:'first', readOnly:false }
+  const base = clean(saved), state: SavedState = { ...base, version:1, workout:null, history:[], profile:null, draft:null, settings:cleanSettings(saved?.settings), setup:'first', readOnly:false }
   if (storage && raw !== null && raw !== undefined) written.set(storage, raw)
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return state
   if (Number.isInteger(saved.version) && (saved.version as number) > 1) return { ...state, setup:null, readOnly:true }
@@ -102,7 +120,8 @@ export function load(storage: Pick<Storage, 'getItem'> | undefined = localStore(
   if (object(lost) && whole(lost.day,0,6) && typeof lost.label === 'string' && lost.label && whole(lost.done,1,1000)
     && typeof lost.startedAt === 'number' && Number.isFinite(lost.startedAt) && lost.startedAt > 0
     && Array.isArray(lost.exercises) && typeof lost.index === 'number' && lost.index < lost.exercises.length)
-    state.history = cleanHistory([{ day:lost.day, label:lost.label.slice(0,80), at:Math.round(Math.min(lost.startedAt, Date.now())), seconds:0, sets:lost.done }, ...state.history])
+    state.history = cleanHistory([{ day:lost.day, label:lost.label.slice(0,80), at:Math.round(Math.min(lost.startedAt, Date.now())), seconds:0, sets:lost.done,
+      items:loggedItems({ exercises:lost.exercises.filter(object) as unknown as WorkoutItem[] }) }, ...state.history])
   state.profile = saved.profile == null ? null : validateProfile(saved.profile).profile
   const draft = saved.draft as Record<string, unknown> | null | undefined
   state.draft = draft && typeof draft === 'object' && !Array.isArray(draft)
@@ -118,7 +137,21 @@ export function load(storage: Pick<Storage, 'getItem'> | undefined = localStore(
   }
   return state
 }
-export function save(state: Partial<Pick<SavedState, 'body' | 'area' | 'gear' | 'recent' | 'readOnly' | 'history' | 'profile' | 'draft' | 'workout'>>, storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = localStore()) {
+// The text of a backup file; null unless it holds something this version saved.
+export function parseBackup(text: string): SavedState | null {
+  let saved: unknown
+  try { saved = JSON.parse(text) } catch { return null }
+  if (!object(saved) || saved.version !== 1 || !(saved.body === 'male' || saved.body === 'female' || object(saved.profile) || Array.isArray(saved.history))) return null
+  return load({ getItem:() => text })
+}
+// The backup, plus the sessions logged here and the sets of the one in progress; a backup of that same session does not roll it back. A session the backup caught halfway but finished here must not come back.
+export function mergeBackup(current: SavedState, backup: SavedState): SavedState {
+  const finished = (startedAt: number) => current.history.some(h => h.seconds > 0 && Math.abs(h.at - h.seconds * 1000 - startedAt) <= 500)
+  const own = current.workout?.done && !isComplete(current.workout) ? current.workout : null, same = own?.startedAt === backup.workout?.startedAt
+  return { ...backup, history:cleanHistory([...own && !same ? [historyEntry(own, Date.now())] : [], ...current.history, ...backup.history.filter(h => h.seconds || !finished(h.at))]),
+    workout:same ? own : backup.workout && finished(backup.workout.startedAt) ? null : backup.workout }
+}
+export function save(state: Partial<Pick<SavedState, 'body' | 'area' | 'gear' | 'recent' | 'readOnly' | 'history' | 'profile' | 'draft' | 'workout' | 'settings'>>, storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = localStore()) {
   if (state?.readOnly || !storage) return false
   // Another tab may have logged workouts since we loaded: keep its history.
   // shortcut: merge-only, so deleting history would need its own path here.
@@ -128,7 +161,7 @@ export function save(state: Partial<Pick<SavedState, 'body' | 'area' | 'gear' | 
   const history = cleanHistory([state.history, stored?.history].flatMap(list => Array.isArray(list) ? list : []))
   const value = JSON.stringify({ version:1, body:state.body === 'female' ? 'female' : 'male', area:Object.hasOwn(groups,state.area as string) ? state.area : null,
     gear:equipment.includes(state.gear as string) ? state.gear : '', recent:clean(state).recent, profile:state.profile ?? null, draft:state.draft ?? null,
-    workout:cleanWorkout(state.workout), history })
+    workout:cleanWorkout(state.workout), history, settings:cleanSettings(state.settings ?? stored?.settings) })
   if (written.get(storage) === value) return true
   try { storage.setItem(KEY,value); written.set(storage,value); return true } catch { return false }
 }

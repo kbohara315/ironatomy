@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { exercises as library, groups } from '../src/exercises.ts'
-import { beginnerExcluded, buildPlan, classification, plannerExcluded, recommend } from '../src/recommendations.ts'
+import { load } from '../src/library.ts'
+import { alternatives, beginnerExcluded, buildPlan, classification, plannerExcluded, recommend } from '../src/recommendations.ts'
 import type { Pattern } from '../src/recommendations.ts'
-import type { Exercises, Goal, Level, Plan, PlanDay, Profile } from '../src/types.ts'
+import type { Exercises, Goal, Level, Plan, PlanDay, Profile, WorkoutItem } from '../src/types.ts'
 
 const exercises: Exercises = library
 
@@ -244,4 +245,29 @@ test('gear, prescriptions and finisher behavior remain valid', () => {
   assert.ok(barbell.warnings.some(warning=>/No vertical pulling exercise is available with Barbell, so the plan uses rows instead/.test(warning)))
   const fatloss=buildPlan({days:4,goal:'fatloss',level:'intermediate',gear:'',minutes:60},exercises)
   for (const day of fatloss.days) assert.equal(day.exercises.at(-1)?.phase,'conditioning',day.label)
+})
+
+test('stand-ins are available, train the same main muscle and keep the sets, for every exercise', () => {
+  const none = new Set<string>(), startedAt = Date.now()
+  for (const id of Object.keys(exercises)) for (const level of levels) for (const gear of gears) {
+    const current: WorkoutItem = { id, sets:5, reps:[8,12], holdSeconds:null, perSide:false, restSeconds:77 }, at = `${id}/${level}/${gear}`
+    const all = alternatives(current,{level,gear},exercises,[],Infinity), ids = all.map(item=>item.id)
+    assert.equal(new Set(ids).size,ids.length,at)
+    for (const item of all) {
+      const { equipment, primary } = exercises[item.id]
+      assert.ok(item.id!==id && !plannerExcluded.includes(item.id),`${at}: ${item.id}`)
+      assert.ok(!gear || equipment.every(e=>e==='Bodyweight'||e===gear),`${at}: ${item.id}`)
+      assert.ok(level!=='beginner' || !beginnerExcluded.includes(item.id),`${at}: ${item.id}`)
+      assert.ok(primary.some(muscle=>exercises[id].primary.includes(muscle)),`${at}: ${item.id}`)
+      assert.deepEqual([item.sets,item.restSeconds],[5,77],`${at}: ${item.id}`)
+    }
+    // Leaving out the two best moves the next ones up.
+    assert.deepEqual(alternatives(current,{level,gear},exercises,ids.slice(0,2)),all.slice(2,6),at)
+    if (gear) continue
+    if (!all.length) { none.add(id); continue }
+    // Storage drops a workout with an invalid item, so each stand-in must be one it accepts.
+    const workout = { day:0, label:'A', exercises:all.slice(0,50), index:0, set:0, done:0, restEndsAt:null, startedAt }
+    assert.ok(load({ getItem:()=>JSON.stringify({version:1,workout}) }).workout,at)
+  }
+  assert.deepEqual([...none],['shin_raise']) // the only exercise for its muscle
 })

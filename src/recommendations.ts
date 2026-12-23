@@ -1,5 +1,5 @@
 import { groups } from './exercises.ts'
-import type { Exercises, Goal, Level, Phase, Plan, PlanItem, Profile } from './types.ts'
+import type { Exercises, Goal, Level, Phase, Plan, PlanItem, Profile, WorkoutItem } from './types.ts'
 
 export type Pattern = 'squat' | 'hinge' | 'push_h' | 'push_v' | 'pull_h' | 'pull_v' | 'core' | 'carry' | 'conditioning' | 'isolation'
 type Movement = [Pattern, Phase]
@@ -123,6 +123,18 @@ function itemFor(catalog: Exercises, id: string, goal: Goal, level: Level): Plan
   const reps: [number, number] = goal === 'strength' && (phase !== 'compound' || unloaded) ? [8,12] : goalReps
   const holdSeconds = holdIds.has(id) ? ({beginner:20,intermediate:30,advanced:40}[level] || 20) : null
   return { id, phase, sets:1, reps:holdSeconds ? null : reps, holdSeconds, perSide:sideIds.has(id) && !alternatingTotal.has(id), restSeconds }
+}
+
+// Stand-ins for an exercise whose equipment is taken: same kind of movement, same main muscle, best match first.
+export function alternatives(current: WorkoutItem, profile: Partial<Profile>, catalog: Exercises, exclude: string[] = [], max = 4): WorkoutItem[] {
+  const level = levels[profile.level!] ? profile.level! : 'beginner', goal = GOALS[profile.goal!] ? profile.goal! : 'active'
+  const muscles = primaryMuscles(catalog,current.id), { pattern } = classification[current.id]
+  const shared = (id: string) => primaryMuscles(catalog,id).filter(muscle => muscles.includes(muscle)).length
+  const rank = (id: string) => (classification[id].pattern === pattern ? 4 : 0) + shared(id)*2 + (staples.has(id) ? 1 : 0)
+  return candidatePools(catalog,profile.gear || '',level).candidates
+    .filter(id => id !== current.id && !exclude.includes(id) && shared(id))
+    .sort((a,b) => rank(b)-rank(a) || byId(a,b)).slice(0,max)
+    .map(id => ({ ...itemFor(catalog,id,goal,level), sets:current.sets, restSeconds:current.restSeconds }))
 }
 
 export function buildPlan(profile: Partial<Profile> = {}, catalog: Exercises = {}): Plan {

@@ -1,28 +1,29 @@
 import cells from './structures.json' with { type: 'json' }
 import type { CameraView } from './types.ts'
 
-export const muscles: Record<string, [name: string, region: string, description: string, view?: CameraView]> = {
-  pecs: ['Pectoralis major', 'Chest', 'Draws the upper arms across the chest.'],
-  deltoid_anterior: ['Anterior deltoid', 'Front shoulder', 'Raises the arm forward and assists pressing movements.'],
-  triceps: ['Triceps brachii', 'Back of upper arm', 'Straightens the elbow against resistance.', 'back'],
-  quads: ['Quadriceps', 'Front thigh', 'Straighten the knees as you rise.'],
-  gluteus_maximus: ['Gluteus maximus', 'Glutes', 'Extends the hip to bring the torso upright.', 'back'],
-  adductor_magnus: ['Adductor magnus', 'Inner thigh', 'Helps extend the hip and draws the thigh inward.', 'back'],
-  hamstrings: ['Hamstrings', 'Back thigh', 'Help extend the hip and stabilize the knee.', 'back'],
-  biceps: ['Biceps brachii', 'Front of upper arm', 'Bends the elbow and turns the palm upward.'],
-  brachialis: ['Brachialis', 'Upper arm', 'Bends the elbow beneath the biceps.', 'side'],
-  brachioradialis: ['Brachioradialis', 'Forearm', 'Helps bend the elbow, especially with a neutral grip.', 'side'],
-  rectus_abdominis: ['Rectus abdominis', 'Abs', 'Flexes the trunk and helps stabilize the pelvis.'],
-  external_oblique: ['External oblique', 'Side abdomen', 'Rotates and bends the trunk.'],
-  latissimus_dorsi: ['Latissimus dorsi', 'Back', 'Draws the upper arm down and back.', 'back'],
-  traps: ['Trapezius', 'Upper back', 'Moves and stabilizes the shoulder blades.', 'back'],
-  deltoid_lateral: ['Lateral deltoid', 'Side shoulder', 'Raises the arm out to the side.', 'side'],
-  calves: ['Gastrocnemius', 'Calves', 'Raises the heel and assists knee flexion.', 'back'],
-  deltoid_posterior: ['Posterior deltoid', 'Rear shoulder', 'Moves the upper arm backward and out to the side.', 'back'],
-  erector_spinae: ['Erector spinae', 'Lower back', 'Extends the spine and resists rounding under load.', 'back'],
-  gluteus_medius: ['Gluteus medius', 'Outer hip', 'Moves the leg out to the side and stabilizes the pelvis.', 'back'],
-  soleus: ['Soleus', 'Deep calf', 'Raises the heel even when the knee is bent.', 'back'],
-  tibialis_anterior: ['Tibialis anterior', 'Shins', 'Lifts the front of the foot.'],
+// The second line also keeps the body region, because search reads the first two items.
+export const muscles: Record<string, [name: string, latin: string, description: string, view?: CameraView]> = {
+  pecs: ['Chest', 'Pectoralis major', 'Pushes your arms forward and pulls them together in front of you.'],
+  deltoid_anterior: ['Front delts', 'Anterior deltoid, front shoulder', 'Lifts your arm in front of you and helps you press.'],
+  triceps: ['Triceps', 'Triceps brachii, back of upper arm', 'Straightens your elbow.', 'back'],
+  quads: ['Quads', 'Quadriceps, front thigh', 'Straightens your knee when you stand up, climb or jump.'],
+  gluteus_maximus: ['Glutes', 'Gluteus maximus', 'Drives your hips forward when you stand up, climb or run.', 'back'],
+  adductor_magnus: ['Inner thighs', 'Adductor magnus', 'Pulls your leg inward and helps you rise from a squat.', 'back'],
+  hamstrings: ['Hamstrings', 'Back of thigh', 'Bends your knee and helps drive your hips forward.', 'back'],
+  biceps: ['Biceps', 'Biceps brachii, front of upper arm', 'Bends your elbow and turns your palm up.'],
+  brachialis: ['Brachialis', 'Brachialis, upper arm', 'Sits under the biceps and bends your elbow.', 'side'],
+  brachioradialis: ['Forearms', 'Brachioradialis', 'Helps bend your elbow, most of all with your thumb pointing up.', 'side'],
+  rectus_abdominis: ['Abs', 'Rectus abdominis', 'Curls your upper body forward and keeps your lower back from arching.'],
+  external_oblique: ['Obliques', 'External oblique, side abdomen', 'Turns your upper body and bends it to the side.'],
+  latissimus_dorsi: ['Lats', 'Latissimus dorsi, back', 'Pulls your arm down and back, as in a pull-up or row.', 'back'],
+  traps: ['Traps', 'Trapezius, upper back', 'Lifts your shoulder blades and pulls them together.', 'back'],
+  deltoid_lateral: ['Side delts', 'Lateral deltoid, side shoulder', 'Lifts your arm out to the side.', 'side'],
+  calves: ['Calves', 'Gastrocnemius', 'Lifts your heel when you walk, run or jump.', 'back'],
+  deltoid_posterior: ['Rear delts', 'Posterior deltoid, rear shoulder', 'Pulls your arm backward and out to the side.', 'back'],
+  erector_spinae: ['Lower back', 'Erector spinae', 'Keeps your back straight and lifts you up from a bend.', 'back'],
+  gluteus_medius: ['Outer glutes', 'Gluteus medius, outer hip', 'Lifts your leg to the side and keeps your hips level on one leg.', 'back'],
+  soleus: ['Soleus', 'Soleus, deep calf', 'Sits under the main calf muscle and lifts your heel when your knee is bent.', 'back'],
+  tibialis_anterior: ['Shins', 'Tibialis anterior', 'Lifts the front of your foot.'],
 }
 
 export const names: Record<string, string> = {}

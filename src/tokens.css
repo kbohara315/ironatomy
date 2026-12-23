@@ -1,0 +1,55 @@
+@import '@fontsource-variable/dm-sans/index.css';
+@import '@fontsource-variable/manrope/index.css';
+
+/* The only file with raw colours. Text pairs are 4.5:1 or better and fills 3:1 or better in both themes. */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --bg: light-dark(#f6f1ea, #161210);
+  --surface: light-dark(#fffdfa, #211c18);
+  --raised: light-dark(#ffffff, #2c2621);
+  --hover: light-dark(#efe6dc, #352d27);
+  --line: light-dark(#e7ddd2, #3d352f);
+
+  /* Text */
+  --ink: light-dark(#1f1b18, #f6efe7);
+  --muted: light-dark(#5f564e, #b8ada2);
+  --danger: light-dark(#b0173a, #ff8a9b);
+
+  /* Brand and selection */
+  --accent: light-dark(#d93a14, #ff6b45);
+  --on-accent: light-dark(#ffffff, #220d06);
+  --accent-ink: light-dark(#b83310, #ff9678);
+  --tint: light-dark(#fdeee8, #3d251c);
+  --tint-line: light-dark(#efb39f, #84482f);
+  --chip: light-dark(#28221e, #f1e7dc);
+  --on-chip: light-dark(#fffaf4, #211c18);
+
+  /* Muscles, matching the red, amber and green on the body */
+  --primary: light-dark(#f03a22, #ff5a42);
+  --secondary: light-dark(#bd6c00, #ffab45);
+  --heat: light-dark(#2c8a55, #5cc988);
+
+  /* Stage, shared by both anatomy layers */
+  --stage-glow: light-dark(#fbf6ee, #4a4038);
+  --stage-mid: light-dark(#eee4da, #2a231e);
+  --stage-edge: light-dark(#e0d3c7, #14100e);
+  --stage: radial-gradient(ellipse at 50% 45%, var(--stage-glow) 0%, var(--stage-mid) 61%, var(--stage-edge) 100%);
+  --ground-shadow: light-dark(#6341224a, #000000a6);
+  --ground-line: light-dark(#8a6f583d, #f6efe729);
+  --pin-line: light-dark(#7d7066, #b8ada2);
+  --thumb: light-dark(#f4ece2, #c4b9ac); /* stays light in dark mode, the equipment in the pictures is near black */
+
+  --scrim: light-dark(#1f1b1899, #000000b3);
+  --shadow: 0 2px 6px light-dark(#3425120f, #00000059), 0 8px 24px light-dark(#34251214, #00000073);
+  --radius: 14px;
+
+  --body: 'DM Sans Variable', system-ui, sans-serif;
+  --display: 'Manrope Variable', system-ui, sans-serif;
+  --num: var(--display); /* pair with font-variant-numeric: tabular-nums */
+  font-family: var(--body);
+  color: var(--ink);
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }

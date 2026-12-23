@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { exercises, searchScore } from '../src/exercises.ts'
-import { idFromHash, load, remember, save, sections, PROFILE_DEFAULTS, validateProfile } from '../src/library.ts'
+import { idFromHash, load, mergeBackup, parseBackup, remember, save, sections, PROFILE_DEFAULTS, validateProfile } from '../src/library.ts'
 import type { Workout } from '../src/types.ts'
 
 const store = (value: unknown) => Object.defineProperty(globalThis, 'localStorage', { configurable: true, value })
+const speak = (language: string) => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language } })
+speak('en-GB') // the first unit follows the language
 const find = (query: string) => Object.keys(exercises).filter(id => searchScore(exercises[id], query) > 0)
   .sort((a, b) => searchScore(exercises[b], query) - searchScore(exercises[a], query))
 
@@ -36,11 +38,14 @@ test('recents keep the last 8, newest first, without repeats', () => {
 })
 
 test('storage that is missing, blocked, old or invalid still gives a usable state', () => {
-  const empty = { version:1, body:'male', area:null, gear:'', recent:[], workout:null, history:[], profile:null, draft:null, setup:'first', readOnly:false }
+  const empty = { version:1, body:'male', area:null, gear:'', recent:[], workout:null, history:[], profile:null, draft:null, settings:{ unit:'kg', theme:'auto', sound:true, lockScreen:false }, setup:'first', readOnly:false }
   assert.deepEqual(load(undefined), empty)
   const blocked = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('full') } }
   assert.deepEqual(load(blocked), empty)
   assert.equal(save({area:'Legs'},blocked),false)
+  speak('en-US')
+  assert.equal(load(undefined).settings.unit, 'lb')
+  speak('en-GB')
   for (const bad of ['{nope', 'null', '5', '"x"', '[]', '{"area":{},"gear":3,"recent":"x"}'])
     assert.deepEqual(load({ getItem: () => bad }), empty, bad)
   const mixed = { area: 'Nope', gear: 'Jetpack', recent: ['x', null, '__proto__', 'squat', 'squat', 7, ...Object.keys(exercises).slice(0, 9)] }
@@ -207,4 +212,32 @@ test('one invalid item does not erase the logged sets of a running workout', () 
   for (const none of [{ ...workout, index:2, set:0 }, { ...gone, index:2 }, { ...gone, done:0 }, { ...gone, done:1.5 }, { ...gone, day:7 },
     { ...gone, label:'' }, { ...gone, startedAt:-1 }, { ...gone, exercises:'x' }, { ...gone, index:'0' }, 5, 'x', [], {}, null])
     assert.deepEqual(load(memory(JSON.stringify({ version:1, workout:none }))).history, [], JSON.stringify(none))
+})
+
+test('a record from before weights and settings loads unchanged', () => {
+  const startedAt = Date.now() - 60000
+  const old = { version:1, body:'female', area:'Legs', gear:'Barbell', recent:['squat', 'plank'], profile:{ ...PROFILE_DEFAULTS, body:'female', focus:['Legs'] }, draft:null,
+    workout:{ day:2, label:'Legs', exercises:[{ id:'squat', sets:3, reps:[8,12], holdSeconds:null, perSide:false, restSeconds:60, logged:3 },
+      { id:'plank', sets:2, reps:null, holdSeconds:30, perSide:false, restSeconds:45 }], index:1, set:1, done:4, restEndsAt:null, startedAt },
+    history:[entry(2000), entry(1000)] }
+  const storage = memory(JSON.stringify(old)), state = load(storage)
+  assert.deepEqual(state, { ...old, settings:{ unit:'kg', theme:'auto', sound:true, lockScreen:false }, setup:null, readOnly:false })
+  save(state, storage)
+  assert.deepEqual(load(storage), state)
+})
+
+test('restoring a backup keeps the sets of the workout in progress', () => {
+  const now = Date.now(), item = { id:'back_squat', sets:3, reps:[8, 12], holdSeconds:null, perSide:false, restSeconds:60 }
+  const running = (set: number, startedAt = now - 60000) => ({ day:0, label:'A', exercises:[{ ...item, log:Array(set).fill([60, 8]) }], index:0, set, done:set, restEndsAt:null, startedAt })
+  const read = (workout: object | null) => parseBackup(JSON.stringify({ version:1, body:'male', history:[], workout }))!
+  const other = mergeBackup(read(running(2)), read(null))
+  assert.deepEqual([other.workout, other.history.map(h => [h.sets, h.items])], [null, [[2, [{ id:'back_squat', sets:[[60, 8], [60, 8]] }]]]])
+  const same = mergeBackup(read(running(2)), read(running(1)))
+  assert.deepEqual([same.workout!.done, same.history.length], [2, 0], 'an older copy of this session does not roll it back')
+  assert.equal(mergeBackup(read(null), read(running(1))).workout!.done, 1)
+})
+
+test('a rest without a set behind it is dropped', () => {
+  const workout = { day:0, label:'A', exercises:[{ id:'back_squat', sets:3, reps:[8, 12], holdSeconds:null, perSide:false, restSeconds:60 }], index:0, set:0, done:0, restEndsAt:8e15, startedAt:Date.now() }
+  assert.equal(parseBackup(JSON.stringify({ version:1, body:'male', workout }))!.workout!.restEndsAt, null)
 })

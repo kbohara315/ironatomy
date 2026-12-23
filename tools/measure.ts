@@ -8,10 +8,10 @@ import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { preview } from 'vite'
 
-// Keep these in step with the interface. The list is always present, so "open" switches to the biggest
-// body area (Legs). Picking an exercise plays it, so there is no separate play step.
+// Keep these in step with the interface. The app starts on the Train tab, so "open" shows the
+// Exercises tab and switches to the biggest body area (Legs). Picking an exercise plays it, so there is no separate play step.
 const ui = {
-  open: `document.querySelector('ui-toggle[value=Legs] button').click()`,
+  open: `document.querySelector('ui-tabs-tab[value=list] button').click(); document.querySelector('ui-toggle[value=Legs] button').click()`,
   list: '#results',
   back: `document.querySelector('ui-toggle[value=Chest] button').click()`,
   pick: (id: string) => `[...document.querySelectorAll('#results .exercise-card')].find(b => b.dataset.id === '${id}').click()`,
@@ -54,7 +54,7 @@ try {
   await send('Network.enable')
   await send('Page.enable')
   await send('Page.addScriptToEvaluateOnNewDocument',{ source:`
-    localStorage.ironatomy ??= '{"body":"male"}' // a returning visitor, so the setup wizard does not block the app
+    localStorage.ironatomy ??= '{"body":"male"}' // a returning visitor, so the body downloads alongside the app
     window.drawn = 0
     const draw = WebGL2RenderingContext.prototype.drawElements
     WebGL2RenderingContext.prototype.drawElements = function (mode,n,...rest) { window.drawn += n/3; return draw.call(this,mode,n,...rest) }
