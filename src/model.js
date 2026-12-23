@@ -235,7 +235,7 @@ export async function loadModel(assets, body = 'male') {
     gear?.group.removeFromParent()
     gear = null
     geared = clip
-    if (!clip?.keys) return
+    if (!clip?.keys) { legsStill = true; return }
     let entry = cache.get(clip)
     if (entry) cache.delete(clip)
     else {

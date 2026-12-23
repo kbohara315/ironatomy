@@ -53,6 +53,7 @@ try {
   await send('Network.enable')
   await send('Page.enable')
   await send('Page.addScriptToEvaluateOnNewDocument',{ source:`
+    localStorage.ironatomy ??= '{"body":"male"}' // a returning visitor, so the setup wizard does not block the app
     window.drawn = 0
     const draw = WebGL2RenderingContext.prototype.drawElements
     WebGL2RenderingContext.prototype.drawElements = function (mode,n,...rest) { window.drawn += n/3; return draw.call(this,mode,n,...rest) }
@@ -62,7 +63,7 @@ try {
   await send('Emulation.setCPUThrottlingRate',{ rate:4 })
   await send('Page.navigate',{ url:base })
   for (let i=0; !await run(ui.ready).catch(() => false); i++) {
-    if (i > 300) throw Error('Play never became available')
+    if (i > 100) throw Error('Play never became available')
     await wait(200)
   }
   const download = [...urls].filter(url => url.startsWith(base)).reduce((sum,url) => {

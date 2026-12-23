@@ -13,8 +13,14 @@ const steps = [
   { id: 'review', title: 'Your training profile', kind: 'summary', fields: [] },
 ]
 
-const labels = { days: 'Days per week', minutes: 'Minutes per workout', age: 'Age', heightCm: 'Height (cm)', weightKg: 'Weight (kg)', injuries: 'Injury notes' }
+const labels = { body: 'Body', level: 'Experience', goal: 'Goal', focus: 'Focus', gear: 'Equipment', days: 'Days per week', minutes: 'Minutes per workout', age: 'Age', heightCm: 'Height (cm)', weightKg: 'Weight (kg)', injuries: 'Injury notes' }
 const clone = value => structuredClone(value)
+const stepFor = key => steps.find(step => step.fields.includes(key)).id
+const shown = (key, value) => {
+  const name = option => PROFILE_FIELDS[key].options.find(item => item.value === option)?.label ?? option
+  if (Array.isArray(value)) return value.map(name).join(', ') || 'None'
+  return PROFILE_FIELDS[key].options ? name(value) : value ?? 'Not provided'
+}
 
 export async function runOnboarding({ mode = 'first', state = {}, onCheckpoint = () => {} }) {
   const previousFocus = document.activeElement
@@ -27,29 +33,36 @@ export async function runOnboarding({ mode = 'first', state = {}, onCheckpoint =
   overlay.append(panel); document.body.append(overlay); overlay.showModal()
 
   return new Promise(resolve => {
-    let done = false
+    let done = false, returning = false, submit // returning: the step was opened from the review
     const finish = value => { if (done) return; done = true; overlay.close(); overlay.remove(); previousFocus?.focus?.(); resolve(value) }
     // Tab past the last (or before the first) control would leave the page for the browser UI; wrap instead.
     overlay.addEventListener('keydown', event => {
+      // Cancelling the keydown also stops the browser force-closing the dialog on a repeated Escape.
+      if (event.key === 'Escape') { event.preventDefault(); if (mode === 'edit') finish(null); return }
+      if (event.key === 'Enter' && ['number', 'radio'].includes(event.target.type) && !event.repeat) { event.preventDefault(); submit(); return }
       if (event.key !== 'Tab') return
-      const items = [...overlay.querySelectorAll('input, textarea, button')].filter(el => !el.disabled)
+      const items = [...overlay.querySelectorAll('input, textarea, button')].filter(el => !el.disabled && (el.type !== 'radio' || el.checked))
       if (!items.length) return
       const first = items[0], last = items.at(-1)
       if (event.shiftKey && (document.activeElement === first || document.activeElement === overlay.querySelector('h1'))) { event.preventDefault(); last.focus() }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
     })
     overlay.addEventListener('cancel', event => { event.preventDefault(); if (mode === 'edit') finish(null) })
+    overlay.addEventListener('close', () => { if (!done) overlay.showModal() }) // a repeated back gesture ignores the cancel handler
     const render = () => {
       const index = steps.findIndex(step => step.id === current), step = steps[index]
       panel.replaceChildren()
+      const before = clone(answers)
+      if (step.id === 'review') returning = false
       const top = document.createElement('div'); top.className = 'onboarding-top'
       const progress = document.createElement('p'); progress.className = 'onboarding-progress'; progress.setAttribute('aria-label', `Step ${Math.min(index + 1, 7)} of 7`); progress.textContent = step.id === 'review' ? 'Review' : `Step ${index + 1} of 7`
       top.append(progress)
       if (mode === 'edit') { const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Cancel'; close.onclick = () => finish(null); top.append(close) }
       panel.append(top)
-      const heading = document.createElement('h1'); heading.tabIndex = -1; heading.textContent = step.title; panel.append(heading)
+      const heading = document.createElement('h1'); heading.id = 'onboarding-title'; heading.tabIndex = -1; heading.textContent = step.title; panel.append(heading)
       const errors = document.createElement('div'); errors.className = 'onboarding-errors'; errors.setAttribute('aria-live', 'polite'); errors.setAttribute('role', 'status'); panel.append(errors)
       const content = document.createElement('div'); content.className = `onboarding-content${step.id === 'gear' ? ' onboarding-gear' : ''}`; panel.append(content)
+      if (['single', 'select', 'multi'].includes(step.kind)) { content.setAttribute('role', step.kind === 'multi' ? 'group' : 'radiogroup'); content.setAttribute('aria-labelledby', heading.id) }
       if (step.id === 'about') { const privacy = document.createElement('p'); privacy.className = 'onboarding-privacy'; privacy.textContent = 'Injury notes are stored unencrypted in this browser. You can delete them via Profile.'; content.append(privacy) }
       const field = (key, kind = 'number') => {
         const meta = PROFILE_FIELDS[key], wrap = document.createElement('label'); wrap.className = 'onboarding-field'; wrap.append(document.createTextNode(labels[key] || key))
@@ -73,28 +86,52 @@ export async function runOnboarding({ mode = 'first', state = {}, onCheckpoint =
       if (step.kind === 'form') step.fields.forEach(key => field(key, key === 'injuries' ? 'text' : 'number'))
       if (step.kind === 'summary') {
         const { profile } = validateProfile(answers), plan = buildPlan(profile, exercises)
-        for (const key of Object.keys(profile)) { const row = document.createElement('p'); row.textContent = `${labels[key] || key}: ${Array.isArray(profile[key]) ? profile[key].join(', ') || 'None' : profile[key] ?? 'Not provided'} `; const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Edit'; edit.onclick = () => { current = ['days','minutes'].includes(key) ? 'schedule' : ['age','heightCm','weightKg','injuries'].includes(key) ? 'about' : key; render() }; row.append(edit); content.append(row) }
-        const preview = document.createElement('p'); const first = plan.days[0]; const names = first.exercises.slice(0, 3).map(item => exercises[item.id].name); preview.textContent = `Plan preview: ${plan.days.length} days · ${plan.days.map(day => Math.round(day.totalSeconds / 60)).join(', ')} minutes per session · ${names.join(', ')}${plan.warnings.length ? ` · ${plan.warnings.length} warning${plan.warnings.length === 1 ? '' : 's'}` : ''}`; content.append(preview)
+        const add = (parent, tag, text) => { const el = document.createElement(tag); el.textContent = text; parent.append(el); return el }
+        const names = plan.days[0].exercises.slice(0, 3).map(item => exercises[item.id].name)
+        add(content, 'p', `Plan preview: ${plan.days.length} ${plan.days.length === 1 ? 'day' : 'days'} a week, ${plan.days.map(day => Math.round(day.totalSeconds / 60)).join(', ')} min. Day 1 starts with ${names.join(', ')}.`)
+        for (const warning of plan.warnings) add(content, 'p', warning).className = 'onboarding-warning'
+        for (const key of Object.keys(profile)) {
+          const row = add(content, 'div', ''); row.className = 'onboarding-row'
+          add(row, 'span', `${labels[key]}: ${shown(key, profile[key])}`)
+          const edit = add(row, 'button', 'Edit'); edit.type = 'button'; edit.setAttribute('aria-label', `Edit ${labels[key]}`)
+          edit.onclick = () => { returning = true; current = stepFor(key); render() }
+        }
       }
       const actions = document.createElement('footer'); actions.className = 'onboarding-actions'; panel.append(actions)
       const button = (text, fn, primary = false) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (primary) b.className = 'primary'; b.onclick = fn; actions.append(b) }
-      if (index > 0) button('Back', () => { read(); current = steps[index - 1].id; render() })
-      if (step.optional) button('Skip', () => { step.fields.forEach(key => answers[key] = clone(PROFILE_DEFAULTS[key])); leave(true) })
-      if (mode === 'first' && index === 0) button('Use defaults', () => finish(clone(PROFILE_DEFAULTS)))
-      button(step.id === 'review' ? 'Confirm profile' : 'Continue', () => step.id === 'review' ? confirm() : leave(), true)
+      submit = () => step.id === 'review' ? confirm() : leave()
+      if (index > 0 || returning) button('Back', () => {
+        read()
+        if (returning) revert(before) // the review must not be left holding a value it cannot show
+        current = returning ? 'review' : steps[index - 1].id; render()
+      })
+      // Skip never blocks: it keeps what is valid and defaults the rest.
+      if (step.optional) button('Skip', () => { read(); revert(PROFILE_DEFAULTS); advance() })
+      if (mode === 'first' && index === 0 && !returning) button('Use defaults', () => finish(validateProfile(answers).profile))
+      button(step.id === 'review' ? 'Confirm profile' : 'Continue', () => submit(), true)
       heading.focus()
-      function read() { for (const input of content.querySelectorAll('[data-field]')) answers[input.dataset.field] = input.value === '' ? null : input.type === 'number' ? Number(input.value) : input.value }
-      function leave(skipped) {
-        if (!skipped) read() // a skipped step keeps its defaults instead of rereading the typed values
-        const result = validateProfile(answers)
-        const relevant = Object.fromEntries(Object.entries(result.errors).filter(([key]) => step.fields.includes(key)))
-        if (Object.keys(relevant).length) { errors.textContent = Object.values(relevant).join(' '); return }
+      function read() { for (const input of content.querySelectorAll('[data-field]')) answers[input.dataset.field] = input.validity.badInput ? NaN : input.value === '' ? null : input.type === 'number' ? Number(input.value) : input.value }
+      function revert(source) { for (const key of Object.keys(validateProfile(answers).errors)) if (step.fields.includes(key)) answers[key] = clone(source[key]) }
+      function leave() {
+        read()
+        const invalid = Object.entries(validateProfile(answers).errors).filter(([key]) => step.fields.includes(key))
+        errors.replaceChildren()
+        for (const input of content.querySelectorAll('[data-field]')) { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby') }
+        for (const [key, text] of invalid) {
+          const message = document.createElement('p'); message.id = `onboarding-error-${key}`; message.textContent = `${labels[key]}: ${text}`; errors.append(message)
+          const input = content.querySelector(`[data-field="${key}"]`); input?.setAttribute('aria-invalid', 'true'); input?.setAttribute('aria-describedby', message.id)
+        }
+        if (invalid.length) { content.querySelector('[aria-invalid]')?.focus(); return }
+        advance()
+      }
+      function advance() {
+        const next = returning ? 'review' : steps[index + 1].id
         if (mode === 'first') {
           const safeAnswers = { ...answers }
           for (const key of steps.find(item => item.id === 'about').fields) delete safeAnswers[key]
-          onCheckpoint({ step: steps[index + 1].id, answers: safeAnswers })
+          onCheckpoint({ step: next, answers: safeAnswers })
         }
-        current = steps[index + 1].id; render()
+        current = next; render()
       }
       function confirm() { const { profile, errors: invalid } = validateProfile(answers); if (Object.keys(invalid).length) { errors.textContent = Object.values(invalid).join(' '); return } finish(profile) }
     }

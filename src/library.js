@@ -7,7 +7,7 @@ export const STEP_ORDER = ['body','level','goal','focus','gear','schedule','abou
 export const PROFILE_DEFAULTS = { body:'male', level:'beginner', goal:'active', focus:[], gear:'', days:3, minutes:30, age:null, heightCm:null, weightKg:null, injuries:null }
 const options = values => values.map(([value,label]) => ({ value, label }))
 export const PROFILE_FIELDS = {
-  body:{ options:options([['male','Boy'],['female','Girl']]) },
+  body:{ options:options([['male','Male'],['female','Female']]) },
   level:{ options:options([['beginner','Beginner'],['intermediate','Intermediate'],['advanced','Advanced']]) },
   goal:{ options:options([['muscle','Build muscle'],['fatloss','Lose fat'],['strength','Strength'],['endurance','Endurance'],['active','Stay active']]) },
   focus:{ options:Object.keys(groups).map(value => ({ value,label:value })) },
@@ -40,6 +40,33 @@ export function validateProfile(answers) {
   return { profile, errors }
 }
 
+const MAX_HISTORY = 100, WORKOUT_TTL = 12 * 3600000, DAY = 86400000
+const object = value => value && typeof value === 'object' && !Array.isArray(value)
+const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max
+const text = value => typeof value === 'string' && value.length > 0 && value.length <= 80
+const item = x => object(x) && known(x.id) && whole(x.sets,1,20) && typeof x.perSide === 'boolean' && (x.logged === undefined || whole(x.logged,0,x.sets)) && whole(x.restSeconds,0,3600)
+  && (x.reps === null || Array.isArray(x.reps) && x.reps.length === 2 && whole(x.reps[0],1,1000) && whole(x.reps[1],x.reps[0],1000))
+  && (x.holdSeconds === null || whole(x.holdSeconds,1,3600)) && (x.reps !== null || x.holdSeconds !== null)
+function cleanWorkout(w) {
+  if (!object(w) || !whole(w.day,0,6) || !text(w.label)) return null
+  const { day, label, index, set, done, restEndsAt, startedAt } = w, list = w.exercises, now = Date.now()
+  if (!Array.isArray(list) || !list.length || list.length > 50 || !list.every(item)) return null
+  if (!whole(index,0,list.length) || !whole(set,0,(list[index] ?? list.at(-1)).sets)) return null
+  if (done !== undefined && !whole(done,0,1000)) return null
+  if (!Number.isFinite(startedAt) || startedAt - now > 60000) return null
+  if (restEndsAt !== null && !(Number.isFinite(restEndsAt) && restEndsAt > 0 && restEndsAt - now <= DAY)) return null
+  const exercisesList = list.map(({ id, sets, reps, holdSeconds, perSide, restSeconds, logged }) => ({ id, sets, reps: reps && [...reps], holdSeconds, perSide, restSeconds, ...(logged !== undefined && { logged }) }))
+  return { day, label, exercises:exercisesList, index, set, ...(done !== undefined && { done }), restEndsAt, startedAt }
+}
+// Newest first, one entry per `at`; the first copy wins.
+function cleanHistory(list) {
+  const byTime = new Map()
+  for (const x of Array.isArray(list) ? list : [])
+    if (object(x) && whole(x.day,0,6) && text(x.label) && whole(x.at,1,8.64e15) && whole(x.seconds,0,1e7) && whole(x.sets,0,1000) && !byTime.has(x.at))
+      byTime.set(x.at, { day:x.day, label:x.label, at:x.at, seconds:x.seconds, sets:x.sets })
+  return [...byTime.values()].sort((a, b) => b.at - a.at).slice(0, MAX_HISTORY)
+}
+
 const written = new WeakMap()
 const clean = saved => {
   const { area, gear, recent, body } = saved && typeof saved === 'object' ? saved : {}
@@ -51,13 +78,20 @@ const clean = saved => {
 export function load(storage = globalThis.localStorage) {
   let saved, raw
   try { raw = storage?.getItem(KEY); saved = JSON.parse(raw) } catch {}
-  const base = clean(saved), state = { ...base, version:1, profile:null, draft:null, setup:'first', readOnly:false }
+  const base = clean(saved), state = { ...base, version:1, workout:null, history:[], profile:null, draft:null, setup:'first', readOnly:false }
   if (storage && raw !== null && raw !== undefined) written.set(storage, raw)
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return state
   if (Number.isInteger(saved.version) && saved.version > 1) return { ...state, setup:null, readOnly:true }
   if (saved.version !== 1) {
     if ((saved.body === 'male' || saved.body === 'female') || Object.hasOwn(groups,saved.area) || equipment.includes(saved.gear) || Array.isArray(saved.recent)) state.setup = null
     return state
+  }
+  state.workout = cleanWorkout(saved.workout)
+  state.history = cleanHistory(saved.history)
+  const old = state.workout
+  if (old && Date.now() - old.startedAt > WORKOUT_TTL) { // abandoned: too old to resume, but its logged sets still count
+    state.workout = null
+    if (old.done && old.index < old.exercises.length) state.history = cleanHistory([{ day:old.day, label:old.label, at:old.startedAt, seconds:0, sets:old.done }, ...state.history])
   }
   state.profile = saved.profile == null ? null : validateProfile(saved.profile).profile
   const draft = saved.draft
@@ -76,8 +110,14 @@ export function load(storage = globalThis.localStorage) {
 }
 export function save(state, storage = globalThis.localStorage) {
   if (state?.readOnly || !storage) return false
+  // Another tab may have logged workouts since we loaded: keep its history.
+  // shortcut: merge-only, so deleting history would need its own path here.
+  let stored
+  try { stored = JSON.parse(storage.getItem(KEY))?.history } catch {}
+  const history = cleanHistory([state.history, stored].flatMap(list => Array.isArray(list) ? list : []))
   const value = JSON.stringify({ version:1, body:state.body === 'female' ? 'female' : 'male', area:Object.hasOwn(groups,state.area) ? state.area : null,
-    gear:equipment.includes(state.gear) ? state.gear : '', recent:clean(state).recent, profile:state.profile ?? null, draft:state.draft ?? null })
+    gear:equipment.includes(state.gear) ? state.gear : '', recent:clean(state).recent, profile:state.profile ?? null, draft:state.draft ?? null,
+    workout:cleanWorkout(state.workout), history })
   if (written.get(storage) === value) return true
   try { storage.setItem(KEY,value); written.set(storage,value); return true } catch { return false }
 }

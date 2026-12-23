@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build --base=./",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test",
+    "smoke": "node tools/smoke.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

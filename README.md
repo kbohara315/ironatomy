@@ -1,6 +1,6 @@
 # Ironatomy
 
-A static Three.js anatomy and exercise viewer. Run `npm ci` and `npm run dev` with a current Node.js LTS release. Use `npm test` to check the meshes and motion tracks. Use `npm run build` to produce the static site in `dist/` and `npm run preview` to serve that build locally. Every push to `main` is tested and deployed to GitHub Pages by `.github/workflows/pages.yml`; asset paths are relative so the site works from a sub-path.
+A static Three.js anatomy and exercise viewer. Run `npm ci` and `npm run dev` with a current Node.js LTS release. Use `npm test` to check the meshes and motion tracks. Use `npm run build` to produce the static site in `dist/` and `npm run preview` to serve that build locally. Pull requests and pushes to `main` are tested, built and smoke-checked (`npm run smoke`, needs Chrome) by `.github/workflows/pages.yml`; only `main` is deployed to GitHub Pages; asset paths are relative so the site works from a sub-path.
 
 The browser needs WebGL 2. All meshes, exercise tracks, thumbnails and fonts are local. The viewer renders on demand while idle.
 
@@ -16,6 +16,7 @@ The exercise sheet is always open and the first exercise plays at once. On a pho
 - **Exercises** lists the exercises of one body area, grouped by movement. Tap an exercise to play it. The search button and the equipment menu open at full height, or are always visible in the side panel. The equipment choice, the body area and the last exercises are remembered.
 - **Details** shows the muscles worked, in red for primary and amber for supporting, and the steps. Tap a muscle, here or on the body, to list the exercises that train it.
 - **Male / Female** under the menu button switches the body. Both use the same exercises and keep the exercise, position, layer, selection and camera. The female body downloads the first time it is chosen, and the choice is remembered with the equipment.
+- **My plan** builds a weekly plan from your profile. Start workout counts sets, times rests, survives a reload and keeps a history in this browser.
 - Every exercise has its own link (`#exercise_id`), and the back button returns to the previous exercise.
 
 ## Extending the viewer

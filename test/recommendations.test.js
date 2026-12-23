@@ -149,7 +149,7 @@ test('anchors receive target sets before optional work, with short and long sess
   assert.equal(long.exercises.length,10)
   assert.ok(long.totalSeconds>55*60,long.totalSeconds)
   assert.ok(long.exercises.every(item=>item.sets<=4))
-  assert.ok(!longPlan.warnings.some(warning=>warning.startsWith('Some adjacent-day')))
+  assert.ok(!longPlan.warnings.some(warning=>warning.startsWith('Some muscles are trained')))
 })
 
 test('catalog side cues are prescribed per side or named as alternating-total', () => {
@@ -179,8 +179,12 @@ test('adjacent repair checks all boundaries and all primary muscles', () => {
       overlaps.push([...current].filter(muscle=>next.has(muscle)))
     }
     if(profile.days===4) assert.ok(overlaps.every(list=>list.length===0),JSON.stringify(overlaps))
-    else assert.ok(!overlaps.every(list=>list.includes('latissimus_dorsi')),JSON.stringify(overlaps))
-    assert.ok(plan.warnings.filter(warning=>warning.startsWith('Some adjacent-day')).length<=1)
+    else {
+      // Rest days separate up to three sessions, so each one can pull and nothing is flagged.
+      assert.ok(plan.days.every(day=>day.exercises.some(item=>['pull_h','pull_v'].includes(classification[item.id].pattern))),JSON.stringify(overlaps))
+      assert.ok(!plan.warnings.some(warning=>warning.startsWith('Some muscles are trained')))
+    }
+    assert.ok(plan.warnings.filter(warning=>warning.startsWith('Some muscles are trained')).length<=1)
   }
 })
 
@@ -197,6 +201,33 @@ test('labels, holds, finishers and warnings have the intended semantics', () => 
   assert.equal(volumeWarnings.length,1)
   assert.match(volumeWarnings[0],/Push \(day 1\).*Push \(day 4\)/)
   assert.equal(reduced.warnings.filter(warning=>/volume was reduced/i.test(warning)).length,1)
+})
+
+test('default full-gym picks are staples, without bands or near-duplicates', () => {
+  const plan=buildPlan({days:3,goal:'active',level:'beginner',gear:'',minutes:45},exercises)
+  const ids=plan.days.flatMap(day=>day.exercises.map(item=>item.id))
+  assert.ok(ids.includes('bench_press'),ids.join())
+  assert.ok(ids.every(id=>!exercises[id].equipment.includes('Resistance band')),ids.join())
+  assert.deepEqual(plan.warnings,[])
+  for (const gear of ['','Barbell']) for (const day of buildPlan({days:4,goal:'muscle',level:'intermediate',gear,minutes:60},exercises).days) {
+    const families=day.exercises.map(item=>exercises[item.id].group)
+    for (const family of families) assert.ok(families.filter(other=>other===family).length<=2,`${day.label}: ${family}`)
+  }
+})
+
+test('short weeks still pull, and unloaded moves are not prescribed for heavy low reps', () => {
+  for (const minutes of [15,20]) assert.ok(patterns(buildPlan({days:3,goal:'muscle',level:'beginner',gear:'',minutes},exercises)).some(pattern=>pattern.startsWith('pull')),`${minutes}`)
+  const items=buildPlan({days:3,goal:'strength',level:'intermediate',gear:'Bodyweight',minutes:45},exercises).days.flatMap(day=>day.exercises)
+  assert.ok(items.filter(item=>item.reps&&item.id!=='pistol_squat').every(item=>item.reps[0]===8),items.map(item=>item.id).join())
+})
+
+test('injury notes are acknowledged as unused without echoing them or changing the plan', () => {
+  const profile={days:3,goal:'muscle',level:'beginner',gear:'',minutes:45}
+  const plain=buildPlan(profile,exercises), noted=buildPlan({...profile,injuries:'bad left knee'},exercises)
+  assert.deepEqual(noted.days,plain.days)
+  assert.match(noted.warnings[0],/injury notes were not used/)
+  assert.ok(!noted.warnings.join(' ').includes('knee'))
+  assert.deepEqual(buildPlan({...profile,injuries:'   '},exercises).warnings,plain.warnings)
 })
 
 test('gear, prescriptions and finisher behavior remain valid', () => {

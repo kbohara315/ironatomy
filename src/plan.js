@@ -1,7 +1,12 @@
 import { exercises } from './exercises.js'
+import { nextDay, lastSession, daysAgo, whenText } from './history.js'
 import './plan.css'
 
-export function openPlan({ plan, profile }) {
+const PHASES = { compound: 'Main lift', secondary: 'Accessory', isolation: 'Isolation', core: 'Core', conditioning: 'Conditioning' }
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+const minutes = seconds => Math.round(seconds / 60)
+
+export function openPlan({ plan, profile, history = [] }) {
   const previousFocus = document.activeElement
   const dialog = document.createElement('dialog')
   dialog.className = 'plan-dialog'
@@ -10,11 +15,11 @@ export function openPlan({ plan, profile }) {
   dialog.append(panel); document.body.append(dialog); dialog.showModal()
 
   return new Promise(resolve => {
-    let done = false, selected = 0
+    let done = false, selected = nextDay(plan, history)
     const finish = result => { if (done) return; done = true; dialog.close(); dialog.remove(); previousFocus?.focus?.(); resolve(result) }
     dialog.addEventListener('keydown', event => {
       if (event.key !== 'Tab') return
-      const items = [...dialog.querySelectorAll('button, summary')].filter(el => !el.disabled)
+      const items = [...dialog.querySelectorAll('button, summary')].filter(el => !el.disabled && el.tabIndex >= 0)
       if (!items.length) return
       const first = items[0], last = items.at(-1)
       if (event.shiftKey && (document.activeElement === first || document.activeElement === panel.querySelector('h1'))) { event.preventDefault(); last.focus() }
@@ -22,31 +27,54 @@ export function openPlan({ plan, profile }) {
     })
     dialog.addEventListener('cancel', event => { event.preventDefault(); finish({ type: 'close' }) })
     const button = (text, action, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (cls) b.className = cls; b.onclick = action; return b }
+    const element = (tag, text, cls) => { const el = document.createElement(tag); el.textContent = text; if (cls) el.className = cls; return el }
+    const header = document.createElement('header'); header.className = 'plan-header'
+    const title = document.createElement('div'), heading = element('h1', 'My plan'); heading.tabIndex = -1
+    title.append(heading, element('p', `${count(plan.days.length, 'day')} · ${plan.days.reduce((n, d) => n + minutes(d.totalSeconds), 0)} min per week`))
+    if (history.length) title.append(element('p', `${count(history.filter(entry => daysAgo(entry.at) < 7).length, 'session')} done in the last 7 days`))
+    header.append(title, button('Close', () => finish({ type: 'close' })))
+    const tabs = document.createElement('div'); tabs.className = 'plan-tabs'; tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Workout days')
+    const content = document.createElement('main'); content.className = 'plan-content'; content.id = 'plan-day'; content.setAttribute('role', 'tabpanel')
+    // Only the panel is rebuilt, so focus stays on the tab and a screen reader is not sent back to the heading.
+    const select = i => {
+      selected = i
+      ;[...tabs.children].forEach((tab, n) => { tab.setAttribute('aria-selected', String(n === i)); tab.tabIndex = n === i ? 0 : -1 })
+      content.setAttribute('aria-labelledby', `plan-tab-${i}`)
+      render()
+      content.scrollTop = 0
+      tabs.children[i].scrollIntoView({ inline: 'nearest', block: 'nearest' })
+    }
+    plan.days.forEach((day, i) => {
+      const tab = button(day.label, () => select(i), 'plan-tab'); tab.id = `plan-tab-${i}`; tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', 'plan-day')
+      tabs.append(tab)
+    })
+    tabs.onkeydown = event => {
+      const n = plan.days.length, next = { ArrowRight: (selected + 1) % n, ArrowLeft: (selected + n - 1) % n, Home: 0, End: n - 1 }[event.key]
+      if (next === undefined) return
+      event.preventDefault(); select(next); tabs.children[next].focus()
+    }
+    const footer = document.createElement('footer'); footer.className = 'plan-footer'; footer.append(button('Edit profile', () => finish({ type: 'edit' }), 'plan-secondary'), button('Start workout', () => finish({ type: 'start', day: selected }), 'plan-primary'))
+    panel.append(header, tabs, content, footer)
     const render = () => {
-      panel.replaceChildren()
-      const header = document.createElement('header'); header.className = 'plan-header'
-      const title = document.createElement('div'), heading = document.createElement('h1'); heading.textContent = 'My plan'; heading.tabIndex = -1
-      const summary = document.createElement('p'); summary.textContent = `${plan.days.length} days · ${plan.days.reduce((n, d) => n + d.totalSeconds, 0) / 60 | 0} min per week`; title.append(heading, summary)
-      header.append(title, button('Close', () => finish({ type: 'close' }))); panel.append(header)
-      const tabs = document.createElement('div'); tabs.className = 'plan-tabs'; tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Workout days')
-      plan.days.forEach((day, i) => { const tab = button(day.label, () => { selected = i; render(); const t = dialog.querySelector(`#plan-tab-${i}`); t.focus(); t.scrollIntoView({ inline: 'nearest', block: 'nearest' }) }, 'plan-tab'); tab.id = `plan-tab-${i}`; tab.setAttribute('role','tab'); tab.setAttribute('aria-selected', String(selected === i)); tab.tabIndex = selected === i ? 0 : -1; tab.setAttribute('aria-controls','plan-day'); tab.onkeydown = event => { let next = selected; if (event.key === 'ArrowRight') next = (selected + 1) % plan.days.length; else if (event.key === 'ArrowLeft') next = (selected + plan.days.length - 1) % plan.days.length; else return; event.preventDefault(); selected = next; render(); const t = dialog.querySelector(`#plan-tab-${next}`); t.focus(); t.scrollIntoView({ inline: 'nearest', block: 'nearest' }) }; tabs.append(tab) })
-      panel.append(tabs)
-      const day = plan.days[selected], content = document.createElement('main'); content.className = 'plan-content'; content.id = 'plan-day'; content.setAttribute('role','tabpanel'); content.setAttribute('aria-labelledby', `plan-tab-${selected}`)
-      const duration = document.createElement('p'); duration.className = 'plan-duration'; duration.textContent = `${day.totalSeconds / 60 | 0} min · ${day.exercises.length} exercises`; content.append(duration)
+      content.replaceChildren()
+      const day = plan.days[selected], last = lastSession(plan, history, selected)
+      content.append(element('p', `${minutes(day.totalSeconds)} min · ${count(day.exercises.length, 'exercise')}`, 'plan-duration'),
+        element('p', `Includes a ${minutes(day.warmupSeconds)} min warm-up and ${minutes(day.cooldownSeconds)} min cool-down`, 'plan-note'))
+      if (last) content.append(element('p', `Last done ${whenText(last.at)}`, 'plan-note'))
       const list = document.createElement('ol'); list.className = 'plan-cards'
       day.exercises.forEach(item => { const exercise = exercises[item.id]; if (!exercise) return
-        const card = document.createElement('li'), name = document.createElement('h2'); name.textContent = exercise.name; card.append(name)
+        const card = document.createElement('li'), image = document.createElement('img'), name = document.createElement('h2'); name.textContent = exercise.name
+        image.alt = ''; image.loading = 'lazy'; image.width = image.height = 72; image.src = `thumbs/${item.id}.webp`; card.append(image, name)
         const area = document.createElement('p'); area.className = 'plan-area'; area.textContent = exercise.area; card.append(area)
-        const rx = document.createElement('p'); rx.className = 'plan-rx'; rx.textContent = item.holdSeconds ? `${item.sets} x ${item.holdSeconds} s hold${item.perSide ? ', per side' : ''}` : `${item.sets} x ${item.reps[0]}-${item.reps[1]} reps${item.perSide ? ', per side' : ''}`; card.append(rx)
-        const prescription = document.createElement('p'); prescription.textContent = `Rest ${item.restSeconds} s · ${item.phase}`; card.append(prescription)
+        const rx = document.createElement('p'); rx.className = 'plan-rx'; rx.textContent = item.holdSeconds ? `${item.sets} × ${item.holdSeconds} s hold${item.perSide ? ', per side' : ''}` : `${item.sets} × ${item.reps[0]}–${item.reps[1]} reps${item.perSide ? ', per side' : ''}`; card.append(rx)
+        const prescription = document.createElement('p'); prescription.textContent = `Rest ${item.restSeconds} s · ${PHASES[item.phase] ?? item.phase}`; card.append(prescription)
         const details = document.createElement('details'), summary = document.createElement('summary'); summary.textContent = 'How to do it'; details.append(summary); const steps = document.createElement('ol'); exercise.steps.forEach(text => { const li = document.createElement('li'); li.textContent = text; steps.append(li) }); details.append(steps); card.append(details)
-        card.append(button('View in 3D', () => finish({ type: 'view', id: item.id }), 'plan-secondary')); list.append(card)
+        const view = button('View in 3D', () => finish({ type: 'view', id: item.id }), 'plan-secondary'); view.setAttribute('aria-label', `View ${exercise.name} in 3D`); card.append(view); list.append(card)
       }); content.append(list)
       if (plan.warnings.length) { const warningList = document.createElement('ul'); warningList.className = 'plan-warnings'; plan.warnings.forEach(text => { const li = document.createElement('li'); li.textContent = text; warningList.append(li) }); content.append(warningList) }
-      const disclaimer = document.createElement('p'); disclaimer.className = 'plan-disclaimer'; disclaimer.textContent = 'General guidance, not medical advice. If you have an injury or condition, check with a professional first.'; content.append(disclaimer); panel.append(content)
-      const footer = document.createElement('footer'); footer.className = 'plan-footer'; footer.append(button('Edit profile', () => finish({ type: 'edit' }), 'plan-secondary'), button('Start workout', () => finish({ type: 'start', day: selected }), 'plan-primary')); panel.append(footer)
-      heading.focus()
+      content.append(element('p', 'General guidance, not medical advice. If you have an injury or condition, check with a professional first.', 'plan-disclaimer'))
     }
-    render()
+    select(selected)
+    heading.focus()
   })
 }

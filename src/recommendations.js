@@ -37,6 +37,10 @@ const holdIds = new Set(['plank','side_plank','wall_sit','farmer_carry'])
 const sideIds = new Set(['archer_push_up','barbell_lunge','bird_dog','cable_abduction','cable_kickback','cable_raise','clamshell','concentration_curl','cossack_squat','cross_hammer','curtsy_lunge','dumbbell_row','dumbbell_snatch','donkey_kick','fire_hydrant','kettlebell_press','landmine_press','lateral_lunge','lunge','pallof','pistol_squat','reverse_lunge','side_bend','side_leg_raise','side_plank','single_bridge','single_calf_raise','single_cable_row','single_extension','single_hip_thrust','single_press','single_pulldown','single_pushdown','single_rdl','split_squat','step_up','woodchop'])
 // These movements alternate sides within the prescribed rep count.
 const alternatingTotal = new Set(['band_walk','bicycle','dead_bug','heel_tap','mountain_climber','russian_twist','shoulder_tap','skater_jump'])
+// Proven first choices. Without this, equal scores fall to alphabetical order (band press with a back squat).
+const staples = new Set(['back_squat','leg_press','goblet','squat','bench_press','dumbbell_press','floor_press','push_up','overhead_press','shoulder_press','pulldown','pull_up','barbell_row','cable_row','dumbbell_row','band_row','band_pulldown','deadlift','romanian','dumbbell_rdl','hip_thrust','bridge','split_squat','reverse_lunge','lunge','face_pull','reverse_fly','lateral_raise','dumbbell_curl','pushdown','leg_curl','calf_raise','plank','dead_bug','crunch'])
+// The only bodyweight moves hard enough for low-rep strength work.
+const heavyBodyweight = new Set(['handstand_push_up','pistol_squat','nordic_curl'])
 const GOALS = { muscle:[[8,12],90], strength:[[4,6],150], fatloss:[[10,15],45], endurance:[[15,20],45], active:[[8,12],60] }
 const levels = { beginner:2, intermediate:3, advanced:4 }
 const phaseOrder = ['compound','secondary','isolation','core','conditioning']
@@ -103,20 +107,15 @@ function fitsDay(id, spec, catalog) {
   if (spec.kind === 'push') return (area==='Chest' && ['push_h','push_v','isolation'].includes(pattern)) || (area==='Shoulders' && group!=='Rear shoulder' && ['push_h','push_v','isolation'].includes(pattern)) || (group==='Triceps' && ['push_h','push_v','isolation'].includes(pattern))
   if (spec.kind === 'pull') return (area==='Back' && ['pull_h','pull_v','isolation'].includes(pattern)) || (area==='Shoulders' && (['pull_h','pull_v'].includes(pattern) || group==='Rear shoulder')) || (['Biceps curls','Hammer and reverse curls'].includes(group)) || (area==='Chest' && pattern==='pull_v')
   if (spec.kind === 'lower') return ['Legs','Glutes','Core'].includes(area) && ['squat','hinge','core','isolation'].includes(pattern)
-  return ['Core','Full body','Legs','Glutes'].includes(area) && ['core','isolation'].includes(pattern) && classification[id].phase !== 'compound'
+  return id !== 'nordic_curl' && ['Core','Full body','Legs','Glutes'].includes(area) && ['core','isolation'].includes(pattern) && classification[id].phase !== 'compound'
 }
 
-function itemFor(id, goal, level) {
+function itemFor(catalog, id, goal, level) {
   const { phase } = classification[id], [goalReps, restSeconds] = GOALS[goal] || GOALS.active
-  const reps = goal === 'strength' && phase !== 'compound' ? [8,12] : goalReps
+  const unloaded = !heavyBodyweight.has(id) && catalog[id].equipment.every(e => e === 'Bodyweight')
+  const reps = goal === 'strength' && (phase !== 'compound' || unloaded) ? [8,12] : goalReps
   const holdSeconds = holdIds.has(id) ? ({beginner:20,intermediate:30,advanced:40}[level] || 20) : null
   return { id, phase, sets:1, reps:holdSeconds ? null : reps, holdSeconds, perSide:sideIds.has(id) && !alternatingTotal.has(id), restSeconds }
-}
-
-function overlap(catalog, a, b) {
-  const muscles = new Set(a.flatMap(item => primaryMuscles(catalog,item.id)))
-  return new Set(b.flatMap(item => primaryMuscles(catalog,item.id))).size
-    ? [...new Set(b.flatMap(item => primaryMuscles(catalog,item.id)))].filter(muscle => muscles.has(muscle)).length : 0
 }
 
 export function buildPlan(profile = {}, catalog = {}) {
@@ -133,6 +132,15 @@ export function buildPlan(profile = {}, catalog = {}) {
   const dayFamilyCount = schedule.map(()=>new Map()), dayMuscles = schedule.map(()=>new Set())
   const warnings = []
   const dayCost = d => schedule[d].reduce((n,item)=>n+itemCost(item),0)
+  const eligible = specs.map(spec => pool.candidates.filter(id => fitsDay(id,spec,catalog)))
+  const fits = specs.map((_,d) => new Set(eligible[d]))
+  // Up to three sessions have rest days between them, so repeating a muscle is fine.
+  const clashes = (d,id) => {
+    if (days <= 3) return false
+    const prev = dayMuscles[(d+days-1)%days], next = dayMuscles[(d+1)%days]
+    return primaryMuscles(catalog,id).some(muscle => prev.has(muscle) || next.has(muscle))
+  }
+  const inSlot = (id,slot) => slot.patterns.includes(classification[id].pattern) && (!slot.phases || slot.phases.includes(classification[id].phase)) && (!slot.areas || slot.areas.includes(catalog[id].area)) && (!slot.groups || slot.groups.includes(catalog[id].group))
   const rebuildMuscles = d => {
     dayMuscles[d] = new Set(schedule[d].flatMap(item=>primaryMuscles(catalog,item.id)))
   }
@@ -172,36 +180,37 @@ export function buildPlan(profile = {}, catalog = {}) {
     if ((goal === 'fatloss' || goal === 'endurance') && info.phase === 'conditioning') value += 3
     if (familyRepeats) value -= familyRepeats * 4
     if (weeklyRepeats) value -= weeklyRepeats * 3
-    return value - muscleOverlap * 2 - (minutes<=20 ? itemCost(itemFor(id,goal,level))*targetSets/20 : 0)
+    if (staples.has(id)) value += 2
+    // In a full gym, bands and assistance are fallbacks, not first choices.
+    if (!gear && ex.equipment.includes('Resistance band')) value -= 3
+    value -= 2 * schedule[dayIndex].filter(item => primaryMuscles(catalog,item.id).some(muscle => primaryMuscles(catalog,id).includes(muscle))).length
+    return value - muscleOverlap * 2 - (minutes<=20 ? itemCost(itemFor(catalog,id,goal,level))*targetSets/20 : 0)
   }
-  const choose = (patterns, dayIndex, spec, {areas, phases, groups:exerciseGroups, exclude=[], requireNonOverlap=true, preferLowCost=false}={}) => {
+  const best = (ids, dayIndex, preferLowCost) => ids.map(id=>[id,score(id,dayIndex),preferLowCost?itemCost(itemFor(catalog,id,goal,level)):0]).sort((a,b)=>a[2]-b[2]||b[1]-a[1]||byId(a[0],b[0]))[0][0]
+  const choose = (patterns, dayIndex, spec, {areas, phases, groups:exerciseGroups, requireNonOverlap=true, preferLowCost=false}={}) => {
     let fallback
     for (const pattern of patterns) {
-      let ids = (pool.patterns.get(pattern) || []).filter(id => fitsDay(id,spec,catalog) && (!areas || areas.includes(catalog[id].area)) && (!exerciseGroups || exerciseGroups.includes(catalog[id].group)) && (!phases || phases.includes(classification[id].phase)) && !exclude.includes(id) && !schedule[dayIndex].some(item => item.id === id))
+      let ids = (pool.patterns.get(pattern) || []).filter(id => (!spec || fits[dayIndex].has(id)) && (!areas || areas.includes(catalog[id].area)) && (!exerciseGroups || exerciseGroups.includes(catalog[id].group)) && (!phases || phases.includes(classification[id].phase)) && !schedule[dayIndex].some(item => item.id === id))
       if (!ids.length) continue
       if (requireNonOverlap) {
-        const neighbors = [dayMuscles[(dayIndex+days-1)%days],dayMuscles[(dayIndex+1)%days]]
-        const clean = ids.filter(id => primaryMuscles(catalog,id).every(muscle=>neighbors.every(set=>!set.has(muscle))))
+        const clean = ids.filter(id => !clashes(dayIndex,id))
         if (clean.length) ids = clean
         else { fallback ||= ids; continue }
       }
-      ids = ids.map(id=>[id,score(id,dayIndex)])
-      ids.sort((a,b) => (preferLowCost ? itemCost(itemFor(a[0],goal,level))-itemCost(itemFor(b[0],goal,level)) : 0) || b[1]-a[1] || byId(a[0],b[0]))
-      return ids[0][0]
+      return best(ids,dayIndex,preferLowCost)
     }
-    if (!fallback) return null
-    fallback = fallback.map(id=>[id,score(id,dayIndex)])
-    fallback.sort((a,b)=>(preferLowCost?itemCost(itemFor(a[0],goal,level))-itemCost(itemFor(b[0],goal,level)):0)||b[1]-a[1]||byId(a[0],b[0]))
-    return fallback[0][0]
+    return fallback ? best(fallback,dayIndex,preferLowCost) : null
   }
 
   // Place every day's required movements before spending time on accessories.
   for (let d=0; d<days; d++) {
     const spec = specs[d]
     for (const slot of spec.anchors) {
-      const id = choose(slot.patterns,d,spec,{areas:slot.areas, groups:slot.groups, phases:slot.phases,preferLowCost:minutes<=20})
+      // Short sessions have no room for extras, so every other day pulls instead of hinging.
+      const patterns = minutes<=20 && d%2 && slot.patterns[0]==='hinge' ? ['pull_h','pull_v','hinge'] : slot.patterns
+      const id = choose(patterns,d,spec,{areas:slot.areas, groups:slot.groups, phases:slot.phases,preferLowCost:minutes<=20})
       if (!id) continue
-      const item = itemFor(id,goal,level)
+      const item = itemFor(catalog,id,goal,level)
       if (schedule[d].reduce((n,x)=>n+itemCost(x),0)+itemCost(item) <= budget) {
         add(d,item)
         anchorSlots[d].push({id,slot})
@@ -228,7 +237,7 @@ export function buildPlan(profile = {}, catalog = {}) {
   const exerciseCap = spec => spec.kind==='recovery' ? 4 : minutes<=20 ? 4 : minutes<=30 ? 6 : minutes<90 ? 8 : 10
   const optionalSets = (id,spec) => spec.kind==='recovery' ? 1 : classification[id].phase==='compound' ? targetSets : Math.min(3,targetSets)
   const tryAdd = (d,id,sets=optionalSets(id,specs[d])) => {
-    const spec=specs[d], item=itemFor(id,goal,level)
+    const spec=specs[d], item=itemFor(catalog,id,goal,level)
     item.sets=sets
     if (schedule[d].length>=exerciseCap(spec) || dayCost(d)+itemCost(item)>budget) return false
     add(d,item)
@@ -252,61 +261,44 @@ export function buildPlan(profile = {}, catalog = {}) {
     for (const extra of spec.extras||[]) {
       if (schedule[d].length>=exerciseCap(spec)-reserve) break
       const id=choose(extra.patterns,d,spec,{areas:extra.areas,groups:extra.groups,phases:extra.phases})
-      if (id && primaryMuscles(catalog,id).every(muscle=>[dayMuscles[(d+days-1)%days],dayMuscles[(d+1)%days]].every(set=>!set.has(muscle)))) tryAdd(d,id)
+      if (id && !clashes(d,id)) tryAdd(d,id)
     }
     while (schedule[d].length<exerciseCap(spec)-reserve) {
       const used=new Set(schedule[d].map(item=>item.id))
-      let options=pool.candidates.filter(id=>fitsDay(id,spec,catalog)&&!used.has(id)&&classification[id].phase!=='conditioning'&&!(spec.kind==='full'&&gear==='Bodyweight'&&level==='beginner'&&!['Legs','Glutes','Chest','Core','Full body'].includes(catalog[id].area)))
-      if (!options.length) break
-      const neighbors=[dayMuscles[(d+days-1)%days],dayMuscles[(d+1)%days]]
-      options=options.filter(id=>primaryMuscles(catalog,id).every(muscle=>neighbors.every(set=>!set.has(muscle))))
-      if (!options.length) break
-      options.sort((a,b)=>score(b,d)-score(a,d)||byId(a,b))
-      const id=options.find(candidate=>dayCost(d)+itemCost(Object.assign(itemFor(candidate,goal,level),{sets:optionalSets(candidate,spec)}))<=budget)
+      const options=eligible[d].filter(id=>!used.has(id)&&!(dayFamilyCount[d].get(catalog[id].group)>=2)&&classification[id].phase!=='conditioning'&&!(spec.kind==='full'&&gear==='Bodyweight'&&level==='beginner'&&!['Legs','Glutes','Chest','Core','Full body'].includes(catalog[id].area))&&!clashes(d,id))
+        .map(id=>[id,score(id,d)]).sort((a,b)=>b[1]-a[1]||byId(a[0],b[0])).map(([id])=>id)
+      const id=options.find(candidate=>dayCost(d)+itemCost(Object.assign(itemFor(catalog,candidate,goal,level),{sets:optionalSets(candidate,spec)}))<=budget)
       if (!id || !tryAdd(d,id)) break
     }
     if (goal==='fatloss'&&spec.kind!=='recovery'&&schedule[d].length<exerciseCap(spec)) {
-      const id=choose(['conditioning'],d,{...spec,kind:'full'},{requireNonOverlap:false})
+      const id=choose(['conditioning'],d,null,{requireNonOverlap:false})
       if (id) tryAdd(d,id,1)
     }
   }
 
   // Repair all adjacent boundaries, including the week wrap, while keeping each anchor's slot.
-  for (let d=0; d<days; d++) {
-    const prev=(d+days-1)%days, next=(d+1)%days
-    if (prev===d) continue
+  const alternativesFor = (d,i) => {
+    const current=schedule[d][i], anchor=anchorSlots[d].find(entry=>entry.id===current.id)
+    return eligible[d].filter(id=>(anchor?inSlot(id,anchor.slot):classification[id].pattern===classification[current.id].pattern)&&!clashes(d,id)&&!schedule[d].some((item,j)=>j!==i&&item.id===id))
+  }
+  const fitsInstead = (d,i,id) => {
+    const current=schedule[d][i], replacement=itemFor(catalog,id,goal,level)
+    replacement.sets=current.sets
+    return dayCost(d)-itemCost(current)+itemCost(replacement)<=budget && replacement
+  }
+  for (let d=0; d<days && days>1; d++) {
     for (let i=0; i<schedule[d].length; i++) {
-      const current=schedule[d][i]
-      if (!overlap(catalog,schedule[prev], [current]) && !overlap(catalog,schedule[next], [current])) continue
-      const spec=specs[d], anchor=anchorSlots[d].find(entry=>entry.id===current.id)
-      const allowedPatterns=anchor?anchor.slot.patterns:[classification[current.id].pattern]
-      const alternatives=pool.candidates.filter(id=>{
-        if(!allowedPatterns.includes(classification[id].pattern)||!fitsDay(id,spec,catalog)||schedule[d].some((item,j)=>j!==i&&item.id===id)||overlap(catalog,schedule[prev],[{id}])||overlap(catalog,schedule[next],[{id}])) return false
-        if(!anchor) return true
-        const slot=anchor.slot
-        return slot.patterns.includes(classification[id].pattern)&&(!slot.phases||slot.phases.includes(classification[id].phase))&&(!slot.areas||slot.areas.includes(catalog[id].area))&&(!slot.groups||slot.groups.includes(catalog[id].group))
-      }).map(id=>[id,score(id,d)]).sort((a,b)=>b[1]-a[1]||byId(a[0],b[0]))
-      for(const [id] of alternatives){
-        const replacement=itemFor(id,goal,level);replacement.sets=current.sets
-        if(dayCost(d)-itemCost(current)+itemCost(replacement)<=budget){replace(d,i,replacement);break}
+      if (!clashes(d,schedule[d][i].id)) continue
+      for (const [id] of alternativesFor(d,i).map(id=>[id,score(id,d)]).sort((a,b)=>b[1]-a[1]||byId(a[0],b[0]))) {
+        const replacement=fitsInstead(d,i,id)
+        if (replacement) { replace(d,i,replacement); break }
       }
     }
   }
 
-  const remainingOverlap = schedule.some((items,d)=>items.some((item,i)=>{
-    const prev=(d+days-1)%days,next=(d+1)%days
-    if(prev===d) return false
-    if(!overlap(catalog,schedule[prev],[item])&&!overlap(catalog,schedule[next],[item])) return false
-    const anchor=anchorSlots[d].find(entry=>entry.id===item.id), spec=specs[d]
-    const allowedPatterns=anchor?anchor.slot.patterns:[classification[item.id].pattern]
-    return !pool.candidates.some(id=>{
-      if(!allowedPatterns.includes(classification[id].pattern)||!fitsDay(id,spec,catalog)||schedule[d].some((other,j)=>j!==i&&other.id===id)||overlap(catalog,schedule[prev],[{id}])||overlap(catalog,schedule[next],[{id}])) return false
-      if(anchor&&(!anchor.slot.patterns.includes(classification[id].pattern)||anchor.slot.phases&&!anchor.slot.phases.includes(classification[id].phase)||anchor.slot.areas&&!anchor.slot.areas.includes(catalog[id].area)||anchor.slot.groups&&!anchor.slot.groups.includes(catalog[id].group))) return false
-      const replacement=itemFor(id,goal,level);replacement.sets=item.sets
-      return dayCost(d)-itemCost(item)+itemCost(replacement)<=budget
-    })
-  }))
-  if (remainingOverlap) warnings.push('Some adjacent-day primary muscles repeat because no eligible alternative fits those movement slots.')
+  // Only main and supporting lifts are worth a warning; repeated core or isolation work is harmless.
+  if (schedule.some((items,d)=>items.some(item=>['compound','secondary'].includes(item.phase)&&clashes(d,item.id)))) warnings.push('Some muscles are trained on back-to-back days. If they are still sore, take a rest day in between.')
+  if (typeof profile.injuries === 'string' && profile.injuries.trim()) warnings.unshift('Your injury notes were not used to build this plan. Check that each exercise is safe for you and ask a professional if unsure.')
 
   const reducedDays=[]
   const result = schedule.map((items,d) => {
@@ -322,7 +314,7 @@ export function buildPlan(profile = {}, catalog = {}) {
     const counts=new Map()
     for(const {label} of specs) counts.set(label,(counts.get(label)||0)+1)
     const labels=reducedDays.map(day=>counts.get(day.label)>1?`${day.label} (day ${day.index+1})`:day.label)
-    warnings.push(`Volume was reduced to fit ${minutes} minutes on: ${labels.join(', ')}.`)
+    warnings.push(`Volume was reduced to fit ${minutes} minutes on: ${labels.join(', ')}. Choose longer sessions for the full number of sets.`)
   }
 
   const selected = new Set(result.flatMap(day=>day.exercises.map(item=>classification[item.id].pattern)))
@@ -331,7 +323,7 @@ export function buildPlan(profile = {}, catalog = {}) {
   const hasHorizontalPull = (pool.patterns.get('pull_h')||[]).some(id=>classification[id].phase!=='isolation')
   const hasRow = (pool.patterns.get('pull_h')||[]).some(id=>catalog[id].area==='Back' && classification[id].phase!=='isolation')
   const hasVerticalPull = (pool.patterns.get('pull_v')||[]).some(id=>catalog[id].area==='Back' && classification[id].phase!=='isolation')
-  if (!hasHorizontalPull && !hasVerticalPull) warnings.push(`No pulling exercise is available with ${gearName(gear)}; back work is limited.`)
+  if (!hasHorizontalPull && !hasVerticalPull) warnings.push(`No pulling exercise is available with ${gearName(gear)}; back work is limited. Choose Full gym if you can use a pull-up bar, cable or band.`)
   else if (!selected.has('pull_v') && !hasVerticalPull && hasHorizontalPull) warnings.push(`No vertical pulling exercise is available with ${gearName(gear)}, so the plan uses ${hasRow?'rows':'horizontal pulling'} instead.`)
   if (!has('squat')) warnings.push(`No squat movement is available with ${gearName(gear)}.`)
   if (!has('hinge')) warnings.push(`No hinge movement is available with ${gearName(gear)}.`)

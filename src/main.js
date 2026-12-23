@@ -13,6 +13,7 @@ import { muscles, names } from './catalog'
 import { exercises, groups, searchScore } from './exercises'
 import { equipment, idFromHash, load, remember, save, sections } from './library'
 import { recommend } from './recommendations'
+import { endRest, historyEntry, isComplete, logSet, move, startWorkout, tick as tickWorkout } from './workout'
 let saveFailureShown = false
 const saveState = state => {
   const ok = save(state)
@@ -21,6 +22,9 @@ const saveState = state => {
 }
 let saved = load()
 let completedFirstSetup = false
+// Fetched while the wizard is up, so the app opens promptly after it; a failure still surfaces at the await below.
+const lazy = Promise.all([import('./clips'), import('./model'), import('./viewer')])
+lazy.catch(() => {})
 if (saved.setup) {
   const { runOnboarding } = await import('./onboarding')
   const profile = await runOnboarding({ mode:'first', state:saved, onCheckpoint:draft => saveState({ ...saved, draft }) })
@@ -31,9 +35,7 @@ if (saved.setup) {
     saveState(saved)
   }
 }
-const [{ clips }, { loadModel }, { createViewer }] = await Promise.all([
-  import('./clips'), import('./model'), import('./viewer'),
-])
+const [{ clips }, { loadModel }, { createViewer }] = await lazy
 
 const $ = selector => document.querySelector(selector)
 const icons = { play:Play, prev:SkipBack, next:SkipForward, repeat:Repeat, more:Ellipsis, search:Search, close:X, down:ChevronDown }
@@ -47,10 +49,14 @@ const PAGE = 40
 // Opens on the link, else a recent exercise, then the selected area's first exercise.
 const firstInArea = (name, equipmentFilter = saved.gear) => Object.values(groups[name] ?? {}).flat().find(id => !equipmentFilter || exercises[id].equipment.includes(equipmentFilter)) ?? Object.values(groups[name] ?? {}).flat()[0]
 const openedOnLink = !!idFromHash(location.hash) // choose() rewrites the hash, so remember the incoming link now
-let active = idFromHash(location.hash) ?? saved.recent.find(id => exercises[id].area === saved.area && (!saved.gear || exercises[id].equipment.includes(saved.gear))) ?? firstInArea(saved.area) ?? 'push_up'
+// Reloading keeps the workout exercise's own link in the address bar, so that one is not an explicit deep link.
+const workoutId = w => w?.exercises[w.index]?.id
+const linked = idFromHash(location.hash) === workoutId(saved.workout) ? null : idFromHash(location.hash)
+if (saved.workout) saved = { ...saved, workout:tickWorkout(saved.workout, Date.now()) } // a rest may have ended while the app was closed
+let active = linked ?? workoutId(saved.workout) ?? saved.recent.find(id => exercises[id].area === saved.area && (!saved.gear || exercises[id].equipment.includes(saved.gear))) ?? firstInArea(saved.area) ?? 'push_up'
 let viewer, model, body = saved.body, wantedBody = body, selected, area = exercises[active].area, tab = area, muscle = null, gear = saved.gear, recent = saved.recent, limit = PAGE, mode = 'muscular', wanted = mode
 let labels = true, loop = true, rate = 1, playing = false, demo = false, progress = 0, previous, frame, ids = []
-let planCache, planProfileKey, workout = null, planModule
+let planCache, planProfileKey, planModule
 
 // Sheet height and snap points depend on the safe-area insets (read from a probe element).
 const probe = getComputedStyle($('#inset')), root = document.documentElement.style
@@ -149,6 +155,13 @@ function renderList(more = false) {
   if (!ids.length) results.textContent = gear ? `No ${tab === 'Recent' ? 'recent ' : ''}exercises here use ${gear}.` : 'Nothing here yet. Play an exercise and it will show up.'
   $('#count').textContent = ids.length ? ids.length + ' exercises' : results.textContent
   $('#prev').disabled = $('#next').disabled = !model || !ids.length
+  if (!ids.length && gear) {
+    const button = document.createElement('button')
+    button.className = 'more'
+    button.textContent = 'Show all equipment'
+    button.onclick = () => { setGear(''); areaButton().focus() }
+    results.append(button)
+  }
   if (ids.length > limit) {
     const button = document.createElement('button')
     button.className = 'more'
@@ -204,52 +217,110 @@ async function getPlan(profile = saved.profile) {
   }
   return planCache
 }
+// These replace the exercise on screen, which needs the body.
+const onceLoaded = action => model ? action() : toast('The anatomy is still loading.')
 async function showMyPlan() {
   if (!saved.profile) {
     await editProfile(false)
     if (!saved.profile) return
   }
   planModule ??= await import('./plan')
-  const result = await planModule.openPlan({ plan: await getPlan(), profile: saved.profile })
+  const result = await planModule.openPlan({ plan: await getPlan(), profile: saved.profile, history: saved.history ?? [] })
   if (result.type === 'view') choose(result.id)
-  else if (result.type === 'start') startWorkout(result.day)
+  else if (result.type === 'start') beginWorkout(result.day)
   else if (result.type === 'edit') await editProfile()
 }
 function paintWorkout() {
-  if (!workout) return
-  const item = workout.day.exercises[workout.index]
-  if (!item) {
-    $('#workout-title').textContent = 'Workout complete'
-    $('#workout-rx').textContent = 'Reopen My plan to choose another session.'
-    $('#workout-prev').disabled = !workout.index
-    $('#workout-next').textContent = 'My plan'
-    return
+  const workout = saved.workout, bar = $('#workout')
+  bar.hidden = !workout
+  if (workout) {
+    const item = workout.exercises[workout.index], resting = workout.restEndsAt !== null
+    const set = item && `Set ${Math.min(workout.set + 1, item.sets)} of ${item.sets}`
+    const next = item && (workout.set < item.sets ? set.toLowerCase() : exercises[workout.exercises[workout.index + 1]?.id]?.name ?? 'finish')
+    const text = (selector, value) => { const el = $(selector); if (el.textContent !== value) el.textContent = value } // live regions repeat rewritten text
+    text('#workout-title', item ? `${workout.index + 1} / ${workout.exercises.length} · ${exercises[item.id].name}` : 'Workout complete')
+    text('#workout-status', !item ? `${workout.done} sets logged` : resting ? `Rest, then ${next}` : set)
+    text('#workout-rx', !item ? '' : `${item.holdSeconds ? `${item.holdSeconds} s hold` : `${item.reps.join('-')} reps`}${item.perSide ? ' · per side' : ''} · rest ${item.restSeconds} s`)
+    text('#workout-done', !item ? 'My plan' : resting ? 'Skip rest' : 'Done')
+    $('#workout-prev').hidden = $('#workout-next').hidden = !item // a finished workout is already in the history
+    $('#workout-prev').disabled = workout.index === 0
+    text('#workout-next', workout.index === workout.exercises.length - 1 ? 'Finish' : 'Next')
   }
-  $('#workout-title').textContent = `${workout.index + 1} / ${workout.day.exercises.length} · ${exercises[item.id].name}`
-  $('#workout-rx').textContent = item.holdSeconds ? `${item.sets} x ${item.holdSeconds}s hold · rest ${item.restSeconds}s${item.perSide ? ' · per side' : ''}` : `${item.sets} x ${item.reps.join('-')} · rest ${item.restSeconds}s${item.perSide ? ' · per side' : ''}`
-  $('#workout-prev').disabled = workout.index === 0
-  $('#workout-next').textContent = 'Next'
+  countdown()
+  keepAwake()
+  cover()
 }
-function showWorkoutItem() {
-  const item = workout?.day.exercises[workout.index]
-  if (item) { pick(item.id, 'replace'); paintWorkout() }
-  else paintWorkout()
+function setWorkout(next) {
+  const before = saved.workout
+  if (next === before) return
+  let history = saved.history ?? []
+  // Exit and starting another workout also end this one, and its logged sets still count.
+  const ended = before && !isComplete(before) && (next?.startedAt !== before.startedAt ? before : isComplete(next) ? next : null)
+  if (ended?.done) history = [historyEntry(ended, Date.now()), ...history].slice(0, 100)
+  saved = { ...saved, workout:next, history }
+  persist()
+  if (model && workoutId(next) && (next.startedAt !== before?.startedAt || next.index !== before.index)) pick(next.exercises[next.index].id, 'replace')
+  paintWorkout()
 }
-function startWorkout(dayIndex) {
-  const plan = planCache
-  if (!plan?.days[dayIndex]) return
-  workout = { day: plan.days[dayIndex], index: 0 }
-  $('#workout').hidden = false
-  showWorkoutItem()
+// Another tab changed the workout or history: adopt both, or this tab's next save would undo them.
+addEventListener('storage', e => {
+  if (e.key !== 'ironatomy') return
+  const { workout, history } = load()
+  saved = { ...saved, workout, history }
+  paintWorkout()
+})
+function mayEndWorkout() {
+  const workout = saved.workout
+  return !workout?.done || isComplete(workout) || confirm(`End this workout? Your ${workout.done} logged ${workout.done === 1 ? 'set' : 'sets'} will be saved.`)
 }
-$('#workout-prev').onclick = () => { if (workout?.index > 0) { workout.index--; showWorkoutItem() } }
-$('#workout-next').onclick = () => {
-  if (!workout) return
-  if (workout.index >= workout.day.exercises.length) { showMyPlan(); return }
-  workout.index++
-  showWorkoutItem()
+function beginWorkout(dayIndex) {
+  const day = planCache?.days[dayIndex]
+  if (day?.exercises.length && mayEndWorkout()) setWorkout(startWorkout(day, dayIndex, Date.now()))
 }
-$('#workout-exit').onclick = () => { workout = null; $('#workout').hidden = true }
+let restTimer
+function countdown() {
+  clearInterval(restTimer)
+  const end = saved.workout?.restEndsAt ?? null
+  const show = () => {
+    const left = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+    $('#workout-time').textContent = end === null ? '' : `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`
+  }
+  show()
+  if (end !== null) restTimer = setInterval(() => {
+    if (Date.now() < end) return show()
+    navigator.vibrate?.(300)
+    setWorkout(tickWorkout(saved.workout, Date.now()))
+  }, 250)
+}
+// The screen stays on during a session. The browser drops the lock when the page hides, so it is asked for again.
+let wakeLock
+async function keepAwake() {
+  const wanted = () => saved.workout && !isComplete(saved.workout)
+  const held = () => wakeLock && !wakeLock.released
+  if (!wanted()) {
+    wakeLock?.release().catch(() => {})
+    wakeLock = null
+  } else if (!held() && document.visibilityState === 'visible') {
+    try {
+      const lock = await navigator.wakeLock?.request('screen')
+      if (!wanted() || held()) lock?.release().catch(() => {})
+      else wakeLock = lock
+    } catch {} // refused, for example on low battery
+  }
+}
+document.addEventListener('visibilitychange', keepAwake)
+$('#workout-prev').onclick = () => setWorkout(move(saved.workout, -1))
+$('#workout-next').onclick = () => setWorkout(move(saved.workout, 1))
+$('#workout-done').onclick = e => {
+  const workout = saved.workout
+  if (e.detail > 1) return // a double tap would log the set and skip its rest
+  if (isComplete(workout)) {
+    setWorkout(null)
+    showMyPlan()
+  } else setWorkout(workout.restEndsAt === null ? logSet(workout, Date.now()) : endRest(workout))
+}
+$('#workout-exit').onclick = () => { if (mayEndWorkout()) setWorkout(null) }
+$('#plan-open').onclick = () => onceLoaded(showMyPlan)
 // select() toggles a selected muscle off, which also drops the filter.
 $('#muscle').onclick = () => { selected = muscle; select(muscle); areaButton().focus() }
 $('#equip').onclick = () => { setGear(''); areaButton().focus() }
@@ -313,9 +384,9 @@ addEventListener('popstate', () => {
   else if (id !== active && model) choose(id)
 })
 function step(direction) {
-  if (workout) {
-    if (direction < 0 && workout.index > 0) { workout.index--; showWorkoutItem() }
-    else if (direction > 0) { workout.index++; showWorkoutItem() }
+  const workout = saved.workout
+  if (workout && !isComplete(workout)) { // a swipe never finishes a workout
+    if (direction < 0 || workout.index < workout.exercises.length - 1) setWorkout(move(workout, direction))
     return
   }
   if (model && ids.length) pick(ids[ids.includes(active) ? (ids.indexOf(active) + direction + ids.length) % ids.length : 0], 'replace')
@@ -445,9 +516,9 @@ async function setBody(next) {
 bodies.addEventListener('valuechange', e => setBody(e.detail.value))
 $('#more').addEventListener('action', e => {
   const action = { in:() => viewer.zoom(1.25), out:() => viewer.zoom(.8), reset:() => { selected = null; reset() }, copy:copyLink, help:() => { $('#about').open = true } }[e.detail.value]
-  if (e.detail.value === 'plan') showMyPlan()
-  else if (e.detail.value === 'profile') editProfile()
-  else if (e.detail.value === 'reset-profile') resetProfile()
+  if (e.detail.value === 'plan') onceLoaded(showMyPlan)
+  else if (e.detail.value === 'profile') onceLoaded(editProfile)
+  else if (e.detail.value === 'reset-profile') onceLoaded(resetProfile)
   else action?.()
 })
 async function editProfile(openPlan = true) {
@@ -456,7 +527,8 @@ async function editProfile(openPlan = true) {
   if (profile) { applyProfile(profile); if (openPlan) showMyPlan() }
 }
 async function resetProfile() {
-  if (!confirm('Reset your profile? Your recent exercises will be kept.')) return
+  if (!confirm('Reset your profile? Your recent exercises and logged workouts will be kept.')) return
+  setWorkout(null)
   saved = { ...saved, body, area, gear, recent, profile:null, draft:{ step:'body', answers:{} } } // live viewer choices; the draft makes an immediate reload resume setup
   saveState(saved)
   const { runOnboarding } = await import('./onboarding')
@@ -464,7 +536,6 @@ async function resetProfile() {
   if (profile) { applyProfile(profile); showMyPlan() }
 }
 function applyProfile(profile) {
-  planCache = null
   const nextArea = recommend(profile, exercises).defaultArea ?? area
   saved = { ...saved, profile, draft:null }
   gear = profile.gear
@@ -526,7 +597,7 @@ function cover(point = drawer.snapPoint ?? .5) {
   const px = wide.matches ? 0 : seen
   root.setProperty('--seen', seen + 'px')
   stage.style.setProperty('--inset', px + 'px')
-  viewer?.inset(px + 62) // The view buttons sit above the sheet.
+  viewer?.inset(px + Math.max(62, $('#workout').offsetHeight + 16)) // The view buttons, or the taller workout bar, sit above the sheet.
   $('ui-tabs').inert = !wide.matches && String(point).endsWith('px')
   // The search field and equipment picker need the room of the full sheet or the side panel.
   $('#filters').hidden = !(wide.matches || point === 1)
@@ -549,6 +620,7 @@ function failed(error, text) {
 }
 async function init() {
   renderList()
+  paintWorkout()
   try {
     viewer = createViewer(select, view => { views.value = ['front', 'side', 'back'].includes(view) ? view : null })
     cover()
@@ -567,7 +639,7 @@ async function init() {
     layers.disabled = bodies.disabled = play.disabled = scrub.disabled = false
     bodies.value = body
     $('#prev').disabled = $('#next').disabled = !ids.length
-    choose(active, !reduced, 'replace')
+    choose(linked ?? workoutId(saved.workout) ?? active, !reduced, 'replace') // the workout may have moved on while loading
     if (completedFirstSetup && !openedOnLink) showMyPlan()
     saveOffline()
   } catch (error) {

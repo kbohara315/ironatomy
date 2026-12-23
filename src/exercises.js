@@ -81,8 +81,8 @@ export const exercises = {
   barbell_row: movement('Bent-over barbell row', 'Back', ['Barbell'], ['latissimus_dorsi','traps'], ['deltoid_posterior','biceps','erector_spinae'],
     'Hinge at the hips and brace with the bar hanging below your shoulders.',
     'Row to your lower ribs and lower the bar while holding your torso still.'),
-  dumbbell_row: movement('Single-arm dumbbell row', 'Back', ['Dumbbells','Bench'], ['latissimus_dorsi'], ['traps','biceps','deltoid_posterior'],
-    'Brace one hand on a bench and let the weight hang in the other hand.',
+  dumbbell_row: movement('Single-arm dumbbell row', 'Back', ['Dumbbells'], ['latissimus_dorsi'], ['traps','biceps','deltoid_posterior'],
+    'Brace one hand on a bench or sturdy chair and let the weight hang in the other hand.',
     'Pull your elbow toward your hip, lower fully and repeat on the other side.'),
   supported_row: movement('Chest-supported row', 'Back', ['Dumbbells','Bench'], ['traps','latissimus_dorsi'], ['biceps','deltoid_posterior'],
     'Rest your chest on an incline bench with a weight in each hand.',
@@ -737,7 +737,14 @@ for (const families of Object.values(groups)) for (const [group, ids] of Object.
   for (const id of ids) exercises[id].group = group
 }
 
-const aliases = { lats:'latissimus', abs:'abdominis', rdl:'romanian', delts:'deltoid', calf:'calves' }
+// What people type, mapped to the words to look for. A listed word is never made singular ('lats' is not 'lat').
+const aliases = { lats:['latissimus'], abs:['abdominis'], rdl:['romanian'], delts:['deltoid'], traps:['traps'], calf:['calf','calves'],
+  db:['dumbbell'], bb:['barbell'], kb:['kettlebell'], bw:['bodyweight'], military:['overhead'], flys:['fly'], flyes:['fly'],
+  mtn:['mountain'], crunches:['crunches','crunch'], forearm:['brachioradialis'], forearms:['brachioradialis'] }
+// Other names for one exercise.
+const nicknames = { bench_press:'benchpress', overhead_press:'ohp', skull_crusher:'skullcrusher skull crusher', dumbbell_skull:'skullcrusher',
+  lateral_raise:'side', seated_lateral_raise:'side', cable_raise:'side', band_lateral_raise:'side', farmer_carry:'carry', rowing_machine:'erg', jump_rope:'skipping' }
+for (const [id, text] of Object.entries(nicknames)) exercises[id].nicknames = text
 const split = text => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
 // True when one missing, extra, wrong or swapped letter turns a into b.
 function typo(a, b) {
@@ -750,26 +757,28 @@ function typo(a, b) {
 function wordScore(word, term) {
   if (term.startsWith(word)) return 1
   if (term.includes(word)) return .8
-  if (word.length < 3) return 0
+  if (word.length < 4) return 0
   return fuzzyScore(term, word) || (word.length > 3 && [-1, 0, 1].some(d => typo(word, term.slice(0, word.length + d))) ? .3 : 0)
 }
 const termCache = new WeakMap()
 function termsOf(exercise) {
   if (!termCache.has(exercise)) {
-    const { name, area, group, equipment, primary, secondary } = exercise
+    const { name, nicknames = '', area, group, equipment, primary, secondary } = exercise
+    const muscleNames = ids => ids.flatMap(id => [id, ...muscles[id].slice(0, 2)])
     const weigh = (texts, weight) => texts.flatMap(split).map(word => [word, weight])
-    termCache.set(exercise, [...weigh([name, split(name).join('')], 1),
-      ...weigh([area, group, ...equipment, ...[...primary, ...secondary].flatMap(id => [id, ...muscles[id].slice(0, 2)])], .7)])
+    termCache.set(exercise, [...weigh([name, split(name).join(''), nicknames], 1),
+      ...weigh([area, group, ...equipment, ...muscleNames(primary)], .7), ...weigh(muscleNames(secondary), .6)])
   }
   return termCache.get(exercise)
 }
 // 0 means no match. Every word must match something, in any order, and typos count a little.
 export function searchScore(exercise, query) {
-  const terms = termsOf(exercise), words = split(query)
+  const terms = termsOf(exercise)
+  const words = split(query.toLowerCase().replace(/\bpress[- ]?ups?\b/g, 'push up').replace(/\bno equipment\b/g, 'bodyweight'))
   let total = 0
   for (const raw of words) {
-    const word = aliases[raw] ?? raw
-    const best = Math.max(...terms.map(([term, weight]) => wordScore(word, term) * weight))
+    const forms = Object.hasOwn(aliases, raw) ? aliases[raw] : raw.length > 3 && raw.endsWith('s') ? [raw, raw.slice(0, -1)] : [raw]
+    const best = Math.max(...forms.flatMap(word => terms.map(([term, weight]) => wordScore(word, term) * weight)))
     if (!best) return 0
     total += best
   }

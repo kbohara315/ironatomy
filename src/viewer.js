@@ -52,7 +52,7 @@ export function createViewer(select, viewChanged) {
   let dirty = true
   const point = new T.Vector3()
   let model, body, shot, mode, frame, width, height, scale, pending, down, hover
-  let framing, classic = false, animating = false, center = .873, bottomInset = 0
+  let framing, grounded, classic = false, animating = false, center = .873, bottomInset = 0
   function project(x,y,z) {
     point.set(x,y,z).project(camera)
     return [(1+point.x)*width/2,(1-point.y)*height/2]
@@ -61,7 +61,9 @@ export function createViewer(select, viewChanged) {
     const facing = Math.cos(controls.getAzimuthalAngle())
     const small = width < 600
     const placed = []
-    for (const pin of annotations.children) {
+    // Measure every label before moving any, so a frame costs one layout rather than one per label.
+    const sizes = Array.from(annotations.children,pin => [pin,pin.lastChild.offsetWidth,pin.lastChild.offsetHeight])
+    for (const [pin,w,h] of sizes) {
       const id = pin.dataset.id
       const [lx,y,z,dy] = landmarks[id]
       const x = lx*(body === 'female' ? .92 : 1) // her shoulders and torso are narrower
@@ -72,18 +74,18 @@ export function createViewer(select, viewChanged) {
       const label = pin.lastChild
       const edge = dir > 0 ? width-px : px
       const above = framing === 'detail' && !selected
-      const dist = above ? edge-label.offsetWidth/2-(landscape.matches ? Math.max(36,width*.16) : 12) :
-        Math.min(edge-label.offsetWidth-9, small ? Math.max(45,width*.25-Math.abs(x)*scale) : Math.min(144,width*.14))
+      const dist = above ? edge-w/2-(landscape.matches ? Math.max(36,width*.16) : 12) :
+        Math.min(edge-w-9, small ? Math.max(45,width*.25-Math.abs(x)*scale) : Math.min(144,width*.14))
       const offset = above ? (landscape.matches ? 51 : 67) + scale*.145 - py : dy * (small ? .8 : 1)
       const hidden = (phone.matches && selected) || (rear.includes(id) ? facing > -.42 : facing < .42) ||
-        placed.some(p=>p.dir === dir && Math.abs(p.y-py-offset) < (label.offsetHeight+p.height)/2+6) ||
+        placed.some(p=>p.dir === dir && Math.abs(p.y-py-offset) < (h+p.height)/2+6) ||
         py+offset < 58 || py+offset > (height-bottomInset)-16 || (!above && dist < 5) || px<0 || px>width || py<48 || py>(height-bottomInset)
       pin.style.visibility = hidden ? 'hidden' : 'visible'
       if (hidden) continue
-      placed.push({dir,y:py+offset,height:label.offsetHeight})
+      placed.push({dir,y:py+offset,height:h})
       pin.style.left = px+'px'
       pin.style.top = py+'px'
-      label.style.left = (above ? dir*dist-label.offsetWidth/2 : dir>0 ? dist : -dist-label.offsetWidth)+'px'
+      label.style.left = (above ? dir*dist-w/2 : dir>0 ? dist : -dist-w)+'px'
       label.style.top = offset+'px'
       pin.querySelector('path').setAttribute('d',above
         ? `M10 10 l${dir*dist} ${offset+41} v-41`
@@ -95,7 +97,8 @@ export function createViewer(select, viewChanged) {
     renderer.render(scene,camera)
     const [x,y] = project(0,0,.1)
     const size = scale*camera.zoom*.83
-    ground.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size*.142}px`
+    const box = `left:${x}px;top:${y}px;width:${size}px;height:${size*.142}px`
+    if (box !== grounded) ground.style.cssText = grounded = box
     ground.hidden = Math.abs(controls.getPolarAngle()-Math.PI/2) > .55 || !!frame
     positionLabels()
   }
@@ -141,7 +144,11 @@ export function createViewer(select, viewChanged) {
     if (canvas.width !== Math.floor(width*ratio) || canvas.height !== Math.floor(height*ratio)) renderer.setSize(width,height,false)
     reframe()
   }
-  new ResizeObserver(resize).observe(canvas.parentElement)
+  // Resizing clears the canvas after this frame's animation callbacks have run, so redraw at once to avoid a blank frame.
+  new ResizeObserver(() => { resize(); renderer.render(scene,camera) }).observe(canvas.parentElement)
+  // Moving to another screen can change the pixel ratio without changing the size.
+  const watchRatio = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change',() => { resize(); watchRatio() },{ once:true })
+  watchRatio()
   function view(name,exercise,clip) {
     camera.zoom = 1
     frame = null

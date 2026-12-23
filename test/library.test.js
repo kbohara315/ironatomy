@@ -35,7 +35,7 @@ test('recents keep the last 8, newest first, without repeats', () => {
 })
 
 test('storage that is missing, blocked, old or invalid still gives a usable state', () => {
-  const empty = { version:1, body:'male', area:null, gear:'', recent:[], profile:null, draft:null, setup:'first', readOnly:false }
+  const empty = { version:1, body:'male', area:null, gear:'', recent:[], workout:null, history:[], profile:null, draft:null, setup:'first', readOnly:false }
   assert.deepEqual(load(undefined), empty)
   const blocked = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('full') } }
   assert.deepEqual(load(blocked), empty)
@@ -92,4 +92,66 @@ test('hand-edited drafts and fractional ages cannot break the wizard', () => {
   assert.deepEqual(s.draft.answers.focus, [])
   assert.ok(validateProfile({ age: 20.5 }).errors.age)
   assert.equal(validateProfile({ age: 20 }).profile.age, 20)
+})
+
+const memory = (value = null) => ({ getItem: () => value, setItem(_, next) { value = next } })
+const session = () => ({ day:0, label:'Full body A', exercises:[{ id:'squat', sets:3, reps:[8,12], holdSeconds:null, perSide:false, restSeconds:60 },
+  { id:'plank', sets:2, reps:null, holdSeconds:30, perSide:false, restSeconds:45 }], index:1, set:1, done:4, restEndsAt:Date.now() + 30000, startedAt:Date.now() - 1000 })
+const entry = at => ({ day:1, label:'Upper', at, seconds:600, sets:9 })
+
+test('a running workout and its history survive a round trip', () => {
+  const storage = memory(), workout = session(), history = [entry(2000), entry(1000)]
+  assert.equal(save({ profile:{ ...PROFILE_DEFAULTS }, recent:[], workout, history }, storage), true)
+  const state = load(storage)
+  assert.deepEqual(state.workout, workout)
+  assert.deepEqual(state.history, history)
+  assert.equal(state.setup, null)
+  save({ ...state, workout:{ ...workout, index:2, set:0, restEndsAt:null } }, storage)
+  assert.equal(load(storage).workout.index, 2)
+  const old = load(memory(JSON.stringify({ version:1, profile:PROFILE_DEFAULTS })))
+  assert.deepEqual([old.setup, old.workout, old.history], [null, null, []])
+})
+
+test('an invalid or stale workout is dropped whole, history entry by entry', () => {
+  const read = data => load(memory(JSON.stringify({ version:1, ...data })))
+  const [first] = session().exercises
+  for (const bad of [{ day:7 }, { label:5 }, { exercises:[] }, { exercises:[first, { ...first, id:'__proto__' }] }, { exercises:[null] },
+    { exercises:[{ ...first, sets:1e9 }] }, { exercises:[{ ...first, reps:[12,8] }] }, { exercises:[{ ...first, reps:null }] },
+    { index:3 }, { index:-1 }, { set:3 }, { done:-1 }, { restEndsAt:'soon' }, { startedAt:null }, { startedAt:Date.now() - 13 * 3600000 }])
+    assert.equal(read({ workout:{ ...session(), ...bad } }).workout, null, JSON.stringify(bad))
+  for (const bad of [5, 'x', [], {}]) assert.equal(read({ workout:bad, history:bad }).workout, null)
+  assert.deepEqual(read({ history:[null, entry(5), { ...entry(6), seconds:-1 }, entry(7), 'x'] }).history, [entry(7), entry(5)])
+  assert.equal(read({ history:Array.from({ length:130 }, (_, i) => entry(i + 1)) }).history.length, 100)
+})
+
+test('saving from a second tab keeps the history the first one wrote', () => {
+  const storage = memory(), a = load(storage), b = load(storage)
+  save({ ...a, history:[entry(1000)] }, storage)
+  save({ ...b, history:[entry(2000)] }, storage)
+  save({ ...a, history:[entry(1000)] }, storage)
+  assert.deepEqual(load(storage).history, [entry(2000), entry(1000)])
+})
+
+test('search understands abbreviations, plurals and other names', () => {
+  const first = { ohp:'overhead_press', rdl:'romanian', pullups:'pull_up', 'chinups':'chin_up', 'situps':'sit_up', 'press ups':'push_up',
+    'db press':'dumbbell_press', 'bb row':'barbell_row', 'kb swing':'swing', skullcrusher:'skull_crusher', 'military press':'overhead_press',
+    benchpress:'bench_press', 'side raise':'lateral_raise', 'farmers carry':'farmer_carry', skipping:'jump_rope', erg:'rowing_machine',
+    dips:'dip', 'incline db':'incline_press', 'mtn climber':'mountain_climber', crunches:'crunch', calf:'calf_raise' }
+  for (const [query, id] of Object.entries(first)) assert.equal(find(query)[0], id, query)
+  assert.ok(find('no equipment').every(id => exercises[id].equipment.includes('Bodyweight')) && find('no equipment').length)
+  assert.ok(exercises[find('traps')[0]].primary.includes('traps'))
+  assert.ok(exercises[find('lats')[0]].primary.includes('latissimus_dorsi'))
+  assert.ok(exercises[find('forearms')[0]].primary.includes('brachioradialis') || exercises[find('forearms')[0]].secondary.includes('brachioradialis'))
+})
+
+test('an abandoned workout is not resumed, but its logged sets reach the history once', () => {
+  const startedAt = Date.now() - 13 * 3600000
+  const workout = { day:0, label:'Full body A', exercises:[{ id:'push_up', sets:3, reps:[8,12], holdSeconds:null, perSide:false, restSeconds:60 }], index:0, set:2, done:2, restEndsAt:null, startedAt }
+  let raw = JSON.stringify({ version:1, workout, history:[] })
+  const storage = { getItem:() => raw, setItem:(_, value) => { raw = value } }
+  const state = load(storage)
+  assert.equal(state.workout, null)
+  assert.deepEqual(state.history, [{ day:0, label:'Full body A', at:startedAt, seconds:0, sets:2 }])
+  save(state, storage)
+  assert.equal(load(storage).history.length, 1)
 })

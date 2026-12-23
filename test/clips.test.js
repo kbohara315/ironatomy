@@ -10,7 +10,8 @@ import { exercises } from '../src/exercises.js'
 import { createGear } from '../src/props.js'
 import { solve } from '../src/solver.js'
 
-for (const name of ['anatomy','female']) {
+// Each run checks one body and half of the clips; the other clips*.test.js files import this one so the parts run in parallel.
+const [name, half] = (new URL(import.meta.url).searchParams.get('part') ?? 'anatomy:0').split(':')
 const clips = Object.fromEntries(Object.entries(shared).map(([id,clip]) => [id,name === 'female' ? female.get(clip) ?? clip : clip]))
 const bytes = readFileSync('public/models/'+name+'.glb')
 const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -32,15 +33,10 @@ const lowest = () => {
   return low
 }
 
-test('every exercise has an animation', () => {
-  const ids = Object.keys(clips)
-  assert.deepEqual(ids.sort(),Object.keys(exercises).sort())
-})
-
-for (const [id,clip] of Object.entries(clips)) if (clip.keys) {
+for (const [id,clip] of Object.entries(clips).filter((_,i) => i%2 === Number(half))) if (clip.keys) {
   test(name+' '+id+' moves smoothly within reach, above the floor, and loops', () => {
     const gear = createGear(clip.props)
-    const joints = () => Object.values(rig).map(bone => bone.getWorldPosition(new Vector3()))
+    const joints = () => Object.values(rig).map(bone => new Vector3().setFromMatrixPosition(bone.matrixWorld))
     const frames = Math.round(clip.duration*60)
     assert.ok(frames >= 60 && frames < 600 && Number.isFinite(clip.view))
     assert.equal(clip.keys[0][0],0)
@@ -50,18 +46,18 @@ for (const [id,clip] of Object.entries(clips)) if (clip.keys) {
       const issues = []
       gear.update(rig,solve(rig,clip,i/frames,issues))
       assert.deepEqual(issues,[],`${id} at ${(i/frames).toFixed(2)}`)
+      scene.updateMatrixWorld(true) // once per frame: asking each bone for its world pose walks its parents again
       const now = joints()
       assert.ok(now.every(p => Number.isFinite(p.x+p.y+p.z)),id)
       gear.group.traverse(o => assert.ok(o.matrix.elements.every(Number.isFinite),id+' equipment'))
       const turns = ['upper_arm_l','upper_arm_r','forearm_l','forearm_r','thigh_l','thigh_r','shin_l','shin_r','spine_05','head']
-        .map(name => rig[name].getWorldQuaternion(new Quaternion()))
+        .map(name => { const q = new Quaternion(); rig[name].matrixWorld.decompose(new Vector3(),q,new Vector3()); return q })
       before?.forEach((q,j) => assert.ok(q.angleTo(turns[j]) < .5,`${id} snaps at ${(i/frames).toFixed(2)}`))
       before = turns
       start ??= now
       travel = Math.max(travel,...now.map((p,j) => p.distanceTo(start[j])))
       if (i === frames) assert.ok(now.every((p,j) => p.distanceTo(start[j]) < .002),id+' loops')
       if (i % 30 === 0) {
-        scene.updateMatrixWorld(true)
         const low = lowest()
         assert.ok(low > -.035,`${id} sinks ${low.toFixed(3)} at ${(i/frames).toFixed(2)}`)
       }
@@ -69,6 +65,13 @@ for (const [id,clip] of Object.entries(clips)) if (clip.keys) {
     assert.ok(travel > .03,id+' moves')
   })
 }
+
+if (half === '0') {
+
+test('every exercise has an animation', () => {
+  const ids = Object.keys(clips)
+  assert.deepEqual(ids.sort(),Object.keys(exercises).sort())
+})
 
 const elbow = side => {
   const [a,b,c] = ['upper_arm_','forearm_','hand_'].map(name => rig[name+side].getWorldPosition(new Vector3()))
