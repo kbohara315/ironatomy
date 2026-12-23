@@ -92,6 +92,7 @@ export interface Plan { days: PlanDay[]; warnings: string[] }
 export interface Workout {
   day: number; label: string; exercises: WorkoutItem[]; index: number; set: number; done?: number
   restEndsAt: number | null; startedAt: number
+  trail?: number[] // the exercise of each set in the order logged, so that Undo always takes back the latest
 }
 export interface LoggedItem { id: string; sets: SetLog[] }
 export interface HistoryEntry { day: number; label: string; at: number; seconds: number; sets: number; items?: LoggedItem[] } // entries from before weights were logged have no items

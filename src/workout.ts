@@ -9,8 +9,8 @@ export const startWorkout = (day: { label: string; exercises: WorkoutItem[] }, d
 
 export function endRest(w: Workout): Workout {
   if (isComplete(w)) return w
-  if (w.set >= w.exercises[w.index].sets) return move(w, 1)
-  return w.restEndsAt === null ? w : { ...w, restEndsAt:null }
+  const next = w.set >= w.exercises[w.index].sets ? move(w, 1) : w
+  return next.restEndsAt === null ? next : { ...next, restEndsAt:null }
 }
 
 // A wall-clock end time stays right after the tab sleeps or reloads.
@@ -24,18 +24,23 @@ export function logSet(w: Workout, now: number, entry?: SetLog): Workout {
   const set = w.set + 1
   // Sets logged before weights were recorded are padded, so log[i] is always set i.
   const log = entry && [...Array.from({ length:w.set }, (_, i): SetLog => item.log?.[i] ?? [null, 0]), entry]
-  const next = { ...w, set, done:w.done! + 1, ...(log && { exercises:w.exercises.map((x, i) => i === w.index ? { ...x, log } : x) }) }
+  const next = { ...w, set, done:w.done! + 1, trail:[...w.trail ?? [], w.index], ...(log && { exercises:w.exercises.map((x, i) => i === w.index ? { ...x, log } : x) }) }
   // The session's last set waits for finish(), so that it can still be undone.
   return set >= item.sets && w.index === w.exercises.length - 1 ? next : { ...next, restEndsAt:now + item.restSeconds * 1000 }
 }
 
-// Takes back the latest set, also when its rest has already moved on to the next exercise.
+// The set that Undo takes back. Its exercise may not be the current one: a rest moves on by itself.
+// Sessions saved before the trail was kept have none, so the nearest set is the best guess.
+export function latestSet(w: Workout) {
+  const index = w.trail?.at(-1) ?? (w.set ? w.index : w.index - 1), item = w.exercises[index]
+  const set = index === w.index ? w.set : item?.logged ?? 0
+  return item && set && !isComplete(w) ? { index, item, set, entry:item.log?.[set - 1] } : null // a finished workout is already in the history
+}
 export function undoSet(w: Workout): Workout {
-  if (isComplete(w)) return w // already in the history
-  const back = w.set ? w : move(w, -1)
-  if (!back.set) return w
-  const set = back.set - 1
-  return { ...back, set, done:back.done! - 1, restEndsAt:null, exercises:back.exercises.map((x, i) => i === back.index && x.log ? { ...x, log:x.log.slice(0, set) } : x) }
+  const latest = latestSet(w)
+  if (!latest) return w
+  const back = move(w, latest.index - w.index), set = latest.set - 1
+  return { ...back, set, done:w.done! - 1, restEndsAt:null, trail:w.trail?.slice(0, -1) ?? [], exercises:back.exercises.map((x, i) => i === back.index && x.log ? { ...x, log:x.log.slice(0, set) } : x) }
 }
 
 // The longer rest stays with this exercise.
@@ -53,12 +58,14 @@ export function finish(w: Workout): Workout {
   return { ...w, exercises:w.exercises.map((x, i) => i === w.index ? { ...x, logged:w.set } : x), index:w.exercises.length, set:0, restEndsAt:null }
 }
 
+// Never past the last exercise: only finish() ends the session.
 export function move(w: Workout, direction: number): Workout {
-  const index = Math.max(0, Math.min(w.exercises.length, w.index + direction))
+  if (isComplete(w)) return w
+  const index = Math.max(0, Math.min(w.exercises.length - 1, w.index + direction))
   if (index === w.index) return w
   // Keep this exercise's sets, so that coming back after an accidental Next or swipe does not start it again.
   const exercises = w.exercises.map((item, i) => i === w.index ? { ...item, logged:w.set } : item), target = exercises[index]
-  return { ...w, exercises, index, set:target?.logged ?? 0, restEndsAt:null }
+  return { ...w, exercises, index, set:target.logged ?? 0, restEndsAt:null }
 }
 
 export const loggedItems = (w: Pick<Workout, 'exercises'>) => w.exercises.flatMap(({ id, log }) => log?.length ? [{ id, sets:log }] : [])
