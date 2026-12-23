@@ -69,9 +69,9 @@ test('a bad set log is dropped alone, never the workout or the session', () => {
 })
 
 test('settings fall back one by one, and saving without them keeps them', () => {
-  assert.deepEqual(read({ settings:{ unit:'lb', theme:'pink', sound:false } }).settings, { unit:'lb', theme:'auto', sound:false })
+  assert.deepEqual(read({ settings:{ unit:'lb', theme:'pink', sound:false } }).settings, { unit:'lb', theme:'auto', sound:false, lockScreen:false })
   assert.equal(read({ settings:'x' }).settings.sound, true)
-  const storage = memory(), settings = { unit:'lb', theme:'dark', sound:false } as const
+  const storage = memory(), settings = { unit:'lb', theme:'dark', sound:false, lockScreen:true } as const
   save({ settings }, storage); save({ area:'Legs' }, storage)
   assert.deepEqual(load(storage).settings, settings)
 })

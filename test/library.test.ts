@@ -38,7 +38,7 @@ test('recents keep the last 8, newest first, without repeats', () => {
 })
 
 test('storage that is missing, blocked, old or invalid still gives a usable state', () => {
-  const empty = { version:1, body:'male', area:null, gear:'', recent:[], workout:null, history:[], profile:null, draft:null, settings:{ unit:'kg', theme:'auto', sound:true }, setup:'first', readOnly:false }
+  const empty = { version:1, body:'male', area:null, gear:'', recent:[], workout:null, history:[], profile:null, draft:null, settings:{ unit:'kg', theme:'auto', sound:true, lockScreen:false }, setup:'first', readOnly:false }
   assert.deepEqual(load(undefined), empty)
   const blocked = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('full') } }
   assert.deepEqual(load(blocked), empty)
@@ -221,7 +221,7 @@ test('a record from before weights and settings loads unchanged', () => {
       { id:'plank', sets:2, reps:null, holdSeconds:30, perSide:false, restSeconds:45 }], index:1, set:1, done:4, restEndsAt:null, startedAt },
     history:[entry(2000), entry(1000)] }
   const storage = memory(JSON.stringify(old)), state = load(storage)
-  assert.deepEqual(state, { ...old, settings:{ unit:'kg', theme:'auto', sound:true }, setup:null, readOnly:false })
+  assert.deepEqual(state, { ...old, settings:{ unit:'kg', theme:'auto', sound:true, lockScreen:false }, setup:null, readOnly:false })
   save(state, storage)
   assert.deepEqual(load(storage), state)
 })

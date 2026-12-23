@@ -93,7 +93,7 @@ function spoken(w: Workout | null) {
 
 export function createTrain(root: HTMLElement, actions: TrainActions): { render(view: TrainView): void; countdown(secondsLeft: number, total: number): void } {
   const live = el('p', 'sr'), content = el('div', 'train-view')
-  live.role = 'status'
+  live.ariaLive = 'polite'; live.ariaAtomic = 'true' // not role=status, whose changes the Orca screen reader leaves out
   root.replaceChildren(live, content)
 
   let view: TrainView, signature = '', stage = ''

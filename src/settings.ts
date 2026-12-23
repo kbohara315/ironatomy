@@ -27,12 +27,13 @@ export function applyTheme(theme: Settings['theme']): void {
 
 export function initSettings({ get, set, restore, resetProfile, message }: SettingsActions): { render(): void } {
   const unit = $<UI['ui-segmented-control']>('#unit'), theme = $<UI['ui-segmented-control']>('#theme')
-  const sound = $<HTMLInputElement>('#sound'), file = $<HTMLInputElement>('#import-file')
+  const sound = $<HTMLInputElement>('#sound'), lockScreen = $<HTMLInputElement>('#lock-screen'), file = $<HTMLInputElement>('#import-file')
   const render = () => {
     const { settings } = get()
     unit.value = settings.unit
     theme.value = settings.theme
     sound.checked = settings.sound
+    lockScreen.checked = settings.lockScreen
   }
   unit.addEventListener('valuechange', e => set({ unit:e.detail.value as Settings['unit'] }))
   theme.addEventListener('valuechange', e => {
@@ -41,6 +42,7 @@ export function initSettings({ get, set, restore, resetProfile, message }: Setti
     applyTheme(value)
   })
   sound.onchange = () => set({ sound:sound.checked })
+  lockScreen.onchange = () => set({ lockScreen:lockScreen.checked })
 
   $('#export').onclick = () => {
     let raw: string | null = null

@@ -70,7 +70,7 @@
         </ui-menu-content>
       </ui-menu>
     </div>
-    <div id="selection" role="status" hidden>
+    <div id="selection" aria-live="polite" aria-atomic="true" hidden>
       <div><strong></strong><small></small><p></p><button id="selection-go"></button></div>
       <button id="selection-close" aria-label="Clear selection"><i data-icon="close"></i></button>
     </div>
@@ -131,7 +131,7 @@
               <ui-select-content><ui-select-list></ui-select-list></ui-select-content>
             </ui-select>
           </div>
-          <p id="count" role="status"></p>
+          <p id="count" aria-live="polite" aria-atomic="true"></p>
           <div id="results"></div>
         </ui-tabs-panel>
         <ui-tabs-panel value="details">
@@ -180,6 +180,8 @@
           <ui-segmented-control-item value="dark">Dark</ui-segmented-control-item>
         </ui-segmented-control></div>
       <label class="switch"><input type="checkbox" role="switch" id="sound">Sound when rest ends</label>
+      <label class="switch"><input type="checkbox" role="switch" id="lock-screen" aria-describedby="lock-screen-text">Rest timer on the lock screen</label>
+      <p id="lock-screen-text">Shows the rest on a locked phone and sounds when it ends. Other music pauses while you rest.</p>
       <h2>Backup</h2>
       <p>Your plan and workouts live only in this browser. Clearing site data deletes them.</p>
       <div class="setting-buttons">

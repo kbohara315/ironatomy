@@ -23,7 +23,7 @@ import { initInstall } from './install.ts'
 import { startOffline } from './offline.ts'
 import { ask } from './ask.ts'
 import { bindKeys } from './keys.ts'
-import { prime, restCue } from './cue.ts'
+import { cued, prime, restCue, restTrack, tracks } from './cue.ts'
 import type { Body, CameraView, Exercise, Highlight, Layer, Plan, Profile, SavedState, Workout } from './types.ts'
 let saveFailureShown = false, saveFailureToast: string | undefined
 const saveState = (state: SavedState) => {
@@ -386,7 +386,13 @@ function updateWorkout(change: (w: Workout | null) => Workout | null, auto = fal
   const id = workoutId(next)
   if (model && id && next !== before && (next!.startedAt !== before?.startedAt || next!.index !== before!.index || id !== workoutId(before))) pick(id, 'replace', !(auto && reduced))
   paintTrain()
+  if (!auto) lockScreen()
   if (state.tab === 'train' && session() !== 'active' && (moved || next !== before)) matchStage()
+}
+function lockScreen() {
+  const w = saved.workout, item = w?.exercises[w.index], next = item && w!.set >= item.sets ? w!.exercises[w!.index + 1] : item
+  restTrack(saved.settings.lockScreen && w && next ? w.restEndsAt : null,
+    next && `Next: ${exercises[next.id].name}, set ${(next === item ? w!.set : next.logged ?? 0) + 1} of ${next.sets}`, () => updateWorkout(w => w && endRest(w)))
 }
 async function beginWorkout(day: number) {
   if (!saved.profile) return
@@ -421,6 +427,7 @@ function adopt() {
   applyTheme(saved.settings.theme)
   settings.render()
   paintTrain()
+  if (!tracks(saved.workout?.restEndsAt ?? null)) restTrack(null) // the tab that started a rest plays it
   if (state.tab === 'train' && !dialogOpen && (stepOf(saved.workout) !== before || !!saved.profile !== planned)) matchStage()
 }
 addEventListener('storage', e => { if (e.key === 'ironatomy') adopt() })
@@ -444,7 +451,7 @@ function countdown() {
   if (end !== null) restTimer = setInterval(() => {
     if (Date.now() < end) return show()
     navigator.vibrate?.(300)
-    if (saved.settings.sound) restCue()
+    if (saved.settings.sound && !cued(end)) restCue()
     updateWorkout(w => w && tickWorkout(w, Date.now()), true)
   }, 250)
 }
@@ -692,6 +699,7 @@ const settings = initSettings({
     persist({ settings:saved.settings })
     applyTheme(saved.settings.theme)
     paintTrain()
+    lockScreen()
   },
   restore:next => {
     const done = saveState(next)
@@ -796,6 +804,10 @@ function lower() {
   drawer.snapPoint = .5
   cover(.5)
 }
+// Always open and never modal. As the dialog that the library makes it on every move, a screen reader would read all of it on each return.
+const region = () => { if (sheet.role !== 'region') sheet.role = 'region' }, sheet = $('ui-drawer-content')
+region()
+new MutationObserver(region).observe(sheet, { attributeFilter:['role'] })
 drawer.addEventListener('snappointchange', e => cover(e.detail.value))
 addEventListener('resize', () => { snaps(); cover() })
 wide.onchange = lower

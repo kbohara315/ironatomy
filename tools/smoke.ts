@@ -200,9 +200,12 @@ async function training(page: Page) {
   await expect('the fields after Undo',`[${train('weight')}.value,${train('amount')}.value]`,['62.5','9'])
   await press('Done')
   await until('the rest timer after logging again',resting)
+  const track = `navigator.mediaSession.metadata?.title ?? null`
+  await expect('the rest on the lock screen',track,'Rest')
   await expect('the set logged again',sets,[[62.5,9]])
   await press('Skip rest')
   await until('the rest to be skipped',`${main('Done')} && ${stored}.workout.restEndsAt === null`)
+  await expect('the lock screen after the rest',track,null)
 
   await wait(600) // past the time in which Done ignores everything, or the repeats would prove nothing
   await run(`${train('primary')}.focus()`)
@@ -490,7 +493,7 @@ async function update(page: Page) {
 
 // The longest come first, so that none is left to run alone at the end.
 const groups: [name: string,run: (page: Page) => Promise<void>,state?: object,path?: string][] = [
-  ['training',training,state()],
+  ['training',training,state({ settings:{ unit:'kg', theme:'auto', sound:true, lockScreen:true } })],
   ['player',player,state()],
   ['first visit and offline',firstVisit],
   ['last set, theme and blocked storage',lastSet,state({ workout:workout(squat(1)) })],

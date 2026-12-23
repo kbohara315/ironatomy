@@ -84,9 +84,9 @@ function cleanHistory(list: unknown): HistoryEntry[] {
 }
 
 function cleanSettings(value: unknown): Settings {
-  const { unit, theme, sound } = object(value) ? value : {}
+  const { unit, theme, sound, lockScreen } = object(value) ? value : {}
   return { unit: unit === 'kg' || unit === 'lb' ? unit : globalThis.navigator?.language === 'en-US' ? 'lb' : 'kg',
-    theme: theme === 'light' || theme === 'dark' ? theme : 'auto', sound: typeof sound === 'boolean' ? sound : true }
+    theme: theme === 'light' || theme === 'dark' ? theme : 'auto', sound: typeof sound === 'boolean' ? sound : true, lockScreen: lockScreen === true }
 }
 
 const written = new WeakMap<Pick<Storage, 'getItem'>, string>()

@@ -70,3 +70,19 @@ div.train-next { display: flex; align-items: center }
 }
 @keyframes train-dot { from { transform: scale(.3); background: transparent } 60% { transform: scale(1.45) } }
 #train { overflow-anchor: none } /* a redraw starts at the top */
+
+/* Short phones, or any with the browser's bars showing: the main button never leaves the screen. */
+@media (max-height: 700px) and (orientation: portrait) {
+  .train-view { gap: 6px }
+  .train-timer { font-size: 44px }
+  .train-headline { font-size: 21px }
+  #train .train-step { height: 54px }
+  #train :is(.train-primary, .train-secondary) { min-height: 48px }
+  .train-view > :is(.train-primary, .train-row:has(> .train-primary)) { position: sticky; bottom: 8px; z-index: 1 }
+  .train-view > .train-row:has(> .train-primary) { background: var(--surface) }
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  .train-timer { font-size: 30px }
+  #train .train-step { height: 46px }
+  .train-stepper input { height: 28px; font-size: 22px }
+}

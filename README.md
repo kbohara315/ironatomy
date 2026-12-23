@@ -16,7 +16,7 @@ The sheet is always open and has three tabs: **Train**, **Exercises** and **How 
 - **Exercises** lists the exercises of one body area, grouped by movement, with search and an equipment filter. Tap an exercise to play it.
 - **How to** shows the steps and the muscles worked, in red for primary and amber for supporting. Tap a muscle, here or on the body, to find the exercises that train it.
 - The **View** popover switches between muscles and skeleton and between the male and female body, and has muscle labels, panning, zoom and reset. The female body downloads the first time it is chosen.
-- The menu has **My plan**, **Profile**, sharing and help. **Settings and backup** has the weight unit, theme and rest sound. Plans and workouts stay in this browser, so save a backup file there to keep or move them.
+- The menu has **My plan**, **Profile**, sharing and help. **Settings and backup** has the weight unit, theme, rest sound and an optional rest timer on the lock screen. That timer is an audio track, because phones stop a hidden page's own timers, so other music pauses while it plays. Plans and workouts stay in this browser, so save a backup file there to keep or move them.
 - Settings also offers to install the app where the browser supports it, and explains the steps in Safari on iPhone and iPad. The app works offline, and offers a new version when one is ready.
 - Every exercise has its own link (`#exercise_id`), and the back button returns to the previous exercise.
 
