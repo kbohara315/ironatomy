@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f3ece3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/mark.svg">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -16,6 +17,7 @@
     // A returning visitor's body downloads alongside the app instead of after it. The request mode matches the loader in src/model.ts.
     try {
       const saved = JSON.parse(localStorage.ironatomy)
+      if (['light','dark'].includes(saved.settings?.theme)) document.documentElement.dataset.theme = saved.settings.theme // before the first paint
       if (saved.version ? saved.profile && !saved.draft : saved.body) for (const name of saved.body === 'female' ? ['female'] : ['anatomy','shorts'])
         document.head.insertAdjacentHTML('beforeend',`<link rel="preload" as="fetch" crossorigin fetchpriority="low" href="models/${name}.glb">`)
     } catch {}
@@ -25,12 +27,6 @@
 <body>
   <main id="stage">
     <h1 class="sr">Ironatomy muscle and exercise atlas</h1>
-    <div id="workout" hidden role="group" aria-label="Guided workout">
-      <strong id="workout-title" aria-live="polite"></strong>
-      <p><strong id="workout-status" aria-live="polite"></strong> <span id="workout-time" role="timer"></span></p>
-      <p id="workout-rx"></p>
-      <div><button id="workout-prev">Previous</button><button id="workout-done">Done</button><button id="workout-next">Next</button><button id="workout-exit">Exit</button></div>
-    </div>
     <div id="viewport">
       <div id="ground"></div>
       <canvas tabindex="-1" role="img" aria-label="3D anatomy. Drag to rotate, pinch or scroll to zoom, and use two fingers or right-drag to pan. Tap a muscle to inspect it."></canvas>
@@ -41,38 +37,42 @@
     <div class="top">
       <img src="/mark.svg" alt="Ironatomy">
       <strong aria-hidden="true">Ironatomy</strong>
-      <ui-segmented-control id="layers" aria-label="Anatomy layer" default-value="muscular" disabled>
-        <ui-segmented-control-item value="muscular">Muscular</ui-segmented-control-item>
-        <ui-segmented-control-item value="skeletal">Skeletal</ui-segmented-control-item>
-      </ui-segmented-control>
-      <button id="plan-open">My plan</button>
+      <ui-popover id="view">
+        <ui-popover-trigger><button aria-label="View options"><i data-icon="layers"></i></button></ui-popover-trigger>
+        <ui-popover-content hidden>
+          <ui-popover-title>View</ui-popover-title>
+          <ui-segmented-control id="layers" aria-label="Anatomy layer" default-value="muscular" disabled>
+            <ui-segmented-control-item value="muscular">Muscles</ui-segmented-control-item>
+            <ui-segmented-control-item value="skeletal">Skeleton</ui-segmented-control-item>
+          </ui-segmented-control>
+          <ui-segmented-control id="body" aria-label="Body" default-value="male" disabled>
+            <ui-segmented-control-item value="male">Male</ui-segmented-control-item>
+            <ui-segmented-control-item value="female">Female</ui-segmented-control-item>
+          </ui-segmented-control>
+          <label class="switch"><input type="checkbox" role="switch" id="labels" checked>Muscle labels</label>
+          <label class="switch"><input type="checkbox" role="switch" id="pan">Pan by dragging</label>
+          <div class="view-buttons">
+            <button id="zoom-out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+            <button id="zoom-in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+            <button id="reset">Reset view</button>
+          </div>
+        </ui-popover-content>
+      </ui-popover>
       <ui-menu id="more">
         <ui-menu-trigger><button aria-label="More options"><i data-icon="more"></i></button></ui-menu-trigger>
         <ui-menu-content>
           <ui-menu-item value="plan">My plan</ui-menu-item>
           <ui-menu-item value="profile">Profile</ui-menu-item>
+          <ui-menu-item value="settings">Settings and backup</ui-menu-item>
           <ui-menu-separator></ui-menu-separator>
-          <ui-menu-checkbox-item value="labels" default-checked>Muscle labels</ui-menu-checkbox-item>
-          <ui-menu-checkbox-item value="pan">Pan by dragging</ui-menu-checkbox-item>
-          <ui-menu-separator></ui-menu-separator>
-          <ui-menu-item value="in">Zoom in</ui-menu-item>
-          <ui-menu-item value="out">Zoom out</ui-menu-item>
-          <ui-menu-item value="reset">Reset view and pose</ui-menu-item>
-          <ui-menu-separator></ui-menu-separator>
-          <ui-menu-item value="copy">Copy link</ui-menu-item>
+          <ui-menu-item value="copy">Share this exercise</ui-menu-item>
           <ui-menu-item value="help">Help and credits</ui-menu-item>
-          <ui-menu-separator></ui-menu-separator>
-          <ui-menu-item value="reset-profile">Reset profile</ui-menu-item>
         </ui-menu-content>
       </ui-menu>
     </div>
-    <ui-segmented-control id="body" aria-label="Body" default-value="male" disabled>
-      <ui-segmented-control-item value="male">Male</ui-segmented-control-item>
-      <ui-segmented-control-item value="female">Female</ui-segmented-control-item>
-    </ui-segmented-control>
     <div id="selection" role="status" hidden>
-      <div><strong></strong><p></p></div>
-      <button aria-label="Clear selection"><i data-icon="close"></i></button>
+      <div><strong></strong><small></small><p></p><button id="selection-go"></button></div>
+      <button id="selection-close" aria-label="Clear selection"><i data-icon="close"></i></button>
     </div>
     <ui-segmented-control id="views" aria-label="Camera view" default-value="front">
       <ui-segmented-control-item value="front">Front</ui-segmented-control-item>
@@ -84,28 +84,30 @@
   <ui-drawer open dismissible="false" modal-above="1" expand-on-scroll="false" snap-points="132px,0.5,1" default-snap-point="0.5">
     <ui-drawer-content initial-focus="content" hidden>
       <ui-drawer-handle><button aria-label="Resize exercise sheet"></button></ui-drawer-handle>
-      <ui-drawer-title>Exercises</ui-drawer-title>
-      <div id="player" role="group" aria-label="Exercise player">
-        <button id="play" aria-label="Play" disabled><i data-icon="play"></i></button>
-        <strong id="name" aria-live="polite">Loading anatomy…</strong>
-        <button id="prev" aria-label="Previous exercise" disabled><i data-icon="prev"></i></button>
-        <button id="next" aria-label="Next exercise" disabled><i data-icon="next"></i></button>
-        <ui-slider id="scrub" max="1000" step="5" large-step="100" disabled>
-          <ui-slider-control>
-            <ui-slider-track>
-              <ui-slider-indicator></ui-slider-indicator>
-              <ui-slider-thumb aria-label="Animation progress"></ui-slider-thumb>
-            </ui-slider-track>
-          </ui-slider-control>
-        </ui-slider>
-        <button id="speed" aria-label="Playback speed 1×">1×</button>
-        <ui-toggle id="loop" default-pressed><button aria-label="Loop animation"><i data-icon="repeat"></i></button></ui-toggle>
-      </div>
-      <ui-tabs default-value="list">
-        <ui-tabs-list aria-label="Library view">
+      <ui-drawer-title>Training and exercises</ui-drawer-title>
+      <ui-tabs default-value="train">
+        <ui-tabs-list aria-label="Main">
+          <ui-tabs-tab value="train"><button><span id="train-label">Train</span></button></ui-tabs-tab>
           <ui-tabs-tab value="list"><button>Exercises</button></ui-tabs-tab>
-          <ui-tabs-tab value="details"><button>Details</button></ui-tabs-tab>
+          <ui-tabs-tab value="details"><button>How to</button></ui-tabs-tab>
         </ui-tabs-list>
+        <div id="player" role="group" aria-label="Exercise player">
+          <button id="play" aria-label="Play" disabled><i data-icon="play"></i></button>
+          <strong id="name" aria-live="polite">Loading anatomy…</strong>
+          <button id="prev" aria-label="Previous exercise" disabled><i data-icon="prev"></i></button>
+          <button id="next" aria-label="Next exercise" disabled><i data-icon="next"></i></button>
+          <ui-slider id="scrub" max="1000" step="5" large-step="100" disabled>
+            <ui-slider-control>
+              <ui-slider-track>
+                <ui-slider-indicator></ui-slider-indicator>
+                <ui-slider-thumb aria-label="Animation progress"></ui-slider-thumb>
+              </ui-slider-track>
+            </ui-slider-control>
+          </ui-slider>
+          <button id="speed" aria-label="Playback speed 1×">1×</button>
+          <ui-toggle id="loop" default-pressed><button aria-label="Loop animation"><i data-icon="repeat"></i></button></ui-toggle>
+        </div>
+        <ui-tabs-panel value="train"><div id="train"></div></ui-tabs-panel>
         <ui-tabs-panel value="list">
           <div id="chips" data-drawer-no-drag>
             <button id="find" aria-label="Search exercises"><i data-icon="search"></i></button>
@@ -133,10 +135,10 @@
           <div id="results"></div>
         </ui-tabs-panel>
         <ui-tabs-panel value="details">
-          <h2>Muscles worked</h2>
-          <div id="targets"></div>
           <h2>How to perform</h2>
           <ol id="steps"></ol>
+          <h2>Muscles worked</h2>
+          <div id="targets"></div>
         </ui-tabs-panel>
       </ui-tabs>
     </ui-drawer-content>
@@ -148,18 +150,50 @@
       <ui-dialog-title>Help and credits</ui-dialog-title>
       <ui-dialog-close><button aria-label="Close"><i data-icon="close"></i></button></ui-dialog-close>
       <dl>
-        <dt>Rotate</dt><dd>Drag the body with one finger or the left mouse button.</dd>
-        <dt>Pan</dt><dd>Drag with two fingers or the right mouse button, or turn on Pan by dragging in the menu.</dd>
-        <dt>Zoom</dt><dd>Pinch, scroll, or use Zoom in and Zoom out in the menu.</dd>
-        <dt>Inspect</dt><dd>Hover or tap a muscle or bone. Tap empty space to clear the selection.</dd>
-        <dt>Exercises</dt><dd>Tap an exercise to play it. Use the arrows or swipe the player bar for the previous or next one. Red marks primary muscles and amber marks supporting muscles.</dd>
-        <dt>Animate</dt><dd>Drag the timeline, or pause and press play. Reset view and pose restores the standing pose.</dd>
-        <dt>My plan</dt><dd>See your weekly workout days, built from your profile. Edit profile, in the plan or the menu, changes it.</dd>
-        <dt>Workout</dt><dd>Choose Start workout in My plan. Press Done after each set to start the rest timer, or Skip rest to move on. Previous and Next change exercise, and Exit ends the session.</dd>
+        <dt>Move the body</dt><dd>Drag to rotate, pinch or scroll to zoom, and drag with two fingers or the right mouse button to pan.</dd>
+        <dt>Inspect</dt><dd>Tap a muscle or bone to name it and find its exercises. Tap empty space to clear it.</dd>
+        <dt>Colors</dt><dd>Red marks the main muscles of an exercise and amber the supporting ones. The weekly map fills in green as you train.</dd>
+        <dt>Train</dt><dd>Start the session that is due. Set the weight and reps, then press Done after each set. The rest timer starts by itself, and Undo takes back the last set.</dd>
+        <dt>Your data</dt><dd>Everything stays in this browser. Save a backup file under Settings and backup.</dd>
+        <dt>Keyboard</dt><dd>Space plays or pauses, the arrow keys change exercise, 1, 2 and 3 turn the body, and / searches.</dd>
       </dl>
       <p>Explore how major muscles contribute to movement. The poses and target groups are illustrative. Individual anatomy and muscle recruitment vary.</p>
       <p><a href="https://github.com/robin38n/human-muscle-rig">human-muscle-rig</a> © 2026 Robin Neubauer, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Adapted from <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/">BodyParts3D</a>, © The Database Center for Life Science licensed under CC Attribution 4.0 International.</p>
       <p>Adaptations include reshaped geometry, surface shading, custom exercise choreography and equipment, extracted motion tracks, and thumbnail renders.</p>
+    </ui-dialog-content>
+  </ui-dialog>
+
+  <ui-dialog id="settings">
+    <ui-dialog-backdrop hidden></ui-dialog-backdrop>
+    <ui-dialog-content hidden>
+      <ui-dialog-title>Settings and backup</ui-dialog-title>
+      <ui-dialog-close><button aria-label="Close"><i data-icon="close"></i></button></ui-dialog-close>
+      <div class="setting"><span>Weight unit</span>
+        <ui-segmented-control id="unit" aria-label="Weight unit">
+          <ui-segmented-control-item value="kg">kg</ui-segmented-control-item>
+          <ui-segmented-control-item value="lb">lb</ui-segmented-control-item>
+        </ui-segmented-control></div>
+      <div class="setting"><span>Theme</span>
+        <ui-segmented-control id="theme" aria-label="Theme">
+          <ui-segmented-control-item value="auto">Auto</ui-segmented-control-item>
+          <ui-segmented-control-item value="light">Light</ui-segmented-control-item>
+          <ui-segmented-control-item value="dark">Dark</ui-segmented-control-item>
+        </ui-segmented-control></div>
+      <label class="switch"><input type="checkbox" role="switch" id="sound">Sound when rest ends</label>
+      <h2>Backup</h2>
+      <p>Your plan and workouts live only in this browser. Clearing site data deletes them.</p>
+      <div class="setting-buttons">
+        <button id="export">Save backup</button>
+        <button id="import">Restore backup</button>
+        <input type="file" id="import-file" accept="application/json,.json" hidden aria-label="Backup file">
+      </div>
+      <div id="install" hidden>
+        <h2>Install</h2>
+        <p id="install-text"></p>
+        <button id="install-button">Install Ironatomy</button>
+      </div>
+      <h2>Start over</h2>
+      <button id="reset-profile">Reset profile</button>
     </ui-dialog-content>
   </ui-dialog>
 

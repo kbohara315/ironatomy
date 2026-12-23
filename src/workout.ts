@@ -1,6 +1,6 @@
 // Guided workout state, saved as is. `set` counts completed sets of the current exercise and `done` those of the session.
 // index === exercises.length means complete. Every change returns a new object; no change returns the same one.
-import type { HistoryEntry, Workout, WorkoutItem } from './types.ts'
+import type { HistoryEntry, SetLog, Workout, WorkoutItem } from './types.ts'
 
 export const isComplete = (w: Workout) => w.index >= w.exercises.length
 
@@ -17,13 +17,40 @@ export function endRest(w: Workout): Workout {
 // Only a running rest advances: a finished exercise that is revisited after a reload has none.
 export const tick = (w: Workout, now: number) => w.restEndsAt === null || now < w.restEndsAt ? w : endRest(w)
 
-export function logSet(w: Workout, now: number): Workout {
+export function logSet(w: Workout, now: number, entry?: SetLog): Workout {
   if (isComplete(w) || w.restEndsAt !== null) return w
   const item = w.exercises[w.index]
   if (w.set >= item.sets) return move(w, 1) // revisited after finishing it: nothing left to count
-  const set = w.set + 1, next = { ...w, set, done:w.done! + 1 }
-  if (set >= item.sets && w.index === w.exercises.length - 1) return move(next, 1)
-  return { ...next, restEndsAt:now + item.restSeconds * 1000 }
+  const set = w.set + 1
+  // Sets logged before weights were recorded are padded, so log[i] is always set i.
+  const log = entry && [...Array.from({ length:w.set }, (_, i): SetLog => item.log?.[i] ?? [null, 0]), entry]
+  const next = { ...w, set, done:w.done! + 1, ...(log && { exercises:w.exercises.map((x, i) => i === w.index ? { ...x, log } : x) }) }
+  // The session's last set waits for finish(), so that it can still be undone.
+  return set >= item.sets && w.index === w.exercises.length - 1 ? next : { ...next, restEndsAt:now + item.restSeconds * 1000 }
+}
+
+// Takes back the latest set, also when its rest has already moved on to the next exercise.
+export function undoSet(w: Workout): Workout {
+  if (isComplete(w)) return w // already in the history
+  const back = w.set ? w : move(w, -1)
+  if (!back.set) return w
+  const set = back.set - 1
+  return { ...back, set, done:back.done! - 1, restEndsAt:null, exercises:back.exercises.map((x, i) => i === back.index && x.log ? { ...x, log:x.log.slice(0, set) } : x) }
+}
+
+// The longer rest stays with this exercise.
+export function addRest(w: Workout, seconds: number): Workout {
+  if (w.restEndsAt === null || w.exercises[w.index].restSeconds + seconds > 3600) return w
+  return { ...w, restEndsAt:w.restEndsAt + seconds * 1000, exercises:w.exercises.map((x, i) => i === w.index ? { ...x, restSeconds:x.restSeconds + seconds } : x) }
+}
+
+// Only before the first set: logged sets belong to the exercise they were done with.
+export const swap = (w: Workout, item: WorkoutItem): Workout =>
+  isComplete(w) || w.set ? w : { ...w, exercises:w.exercises.map((x, i) => i === w.index ? item : x) }
+
+export function finish(w: Workout): Workout {
+  if (isComplete(w)) return w
+  return { ...w, exercises:w.exercises.map((x, i) => i === w.index ? { ...x, logged:w.set } : x), index:w.exercises.length, set:0, restEndsAt:null }
 }
 
 export function move(w: Workout, direction: number): Workout {
@@ -34,5 +61,6 @@ export function move(w: Workout, direction: number): Workout {
   return { ...w, exercises, index, set:target?.logged ?? 0, restEndsAt:null }
 }
 
+export const loggedItems = (w: Pick<Workout, 'exercises'>) => w.exercises.flatMap(({ id, log }) => log?.length ? [{ id, sets:log }] : [])
 export const historyEntry = (w: Workout, now: number): HistoryEntry =>
-  ({ day:w.day, label:w.label, at:now, seconds:Math.max(0, Math.round((now - w.startedAt) / 1000)), sets:w.done! })
+  ({ day:w.day, label:w.label, at:now, seconds:Math.max(0, Math.round((now - w.startedAt) / 1000)), sets:w.done!, items:loggedItems(w) })

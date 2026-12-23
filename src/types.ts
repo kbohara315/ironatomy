@@ -79,9 +79,12 @@ export interface Profile {
   age: number | null; heightCm: number | null; weightKg: number | null; injuries: string | null
 }
 export type Phase = 'compound' | 'secondary' | 'isolation' | 'core' | 'conditioning'
+// One set as performed. `amount` is reps, or seconds for a hold; 0 means it was not recorded. Weights are stored in kg.
+export type SetLog = [kg: number | null, amount: number]
 export interface WorkoutItem {
   id: string; sets: number; reps: [number, number] | null; holdSeconds: number | null; perSide: boolean; restSeconds: number
   logged?: number
+  log?: SetLog[] // one per completed set, in order
 }
 export interface PlanItem extends WorkoutItem { phase: Phase }
 export interface PlanDay { label: string; warmupSeconds: number; exercises: PlanItem[]; cooldownSeconds: number; totalSeconds: number }
@@ -90,10 +93,15 @@ export interface Workout {
   day: number; label: string; exercises: WorkoutItem[]; index: number; set: number; done?: number
   restEndsAt: number | null; startedAt: number
 }
-export interface HistoryEntry { day: number; label: string; at: number; seconds: number; sets: number }
+export interface LoggedItem { id: string; sets: SetLog[] }
+export interface HistoryEntry { day: number; label: string; at: number; seconds: number; sets: number; items?: LoggedItem[] } // entries from before weights were logged have no items
+export interface Settings { unit: 'kg' | 'lb'; theme: 'auto' | 'light' | 'dark'; sound: boolean }
+// What the body shows besides an exercise. `heat` maps a muscle to how much of its weekly target is done, 0 to 1.
+export interface Highlight { primary: string[]; secondary: string[]; upperBody?: boolean; heat?: Record<string, number> }
 export interface Draft { step: string; answers: Partial<Profile> }
 export interface SavedState {
   version: number; body: Body; area: string | null; gear: string; recent: string[]
   profile: Profile | null; draft: Draft | null; workout: Workout | null; history: HistoryEntry[]
+  settings: Settings
   setup: 'first' | 'resume' | null; readOnly: boolean
 }
