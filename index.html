@@ -5,22 +5,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="/mark.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <title>Ironatomy — Interactive muscle atlas</title>
+  <meta name="description" content="See which muscles each exercise works on a 3D body, and follow a weekly workout plan.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ironatomy — Interactive muscle atlas">
+  <meta property="og:description" content="See which muscles each exercise works on a 3D body, and follow a weekly workout plan.">
+  <script>
+    // A returning visitor's body downloads alongside the app instead of after it. The request mode matches the loader in src/model.ts.
+    try {
+      const saved = JSON.parse(localStorage.ironatomy)
+      if (saved.version ? saved.profile && !saved.draft : saved.body) for (const name of saved.body === 'female' ? ['female'] : ['anatomy','shorts'])
+        document.head.insertAdjacentHTML('beforeend',`<link rel="preload" as="fetch" crossorigin fetchpriority="low" href="models/${name}.glb">`)
+    } catch {}
+  </script>
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
   <main id="stage">
-    <div id="workout" hidden aria-label="Guided workout">
+    <h1 class="sr">Ironatomy muscle and exercise atlas</h1>
+    <div id="workout" hidden role="group" aria-label="Guided workout">
       <strong id="workout-title" aria-live="polite"></strong>
+      <p><strong id="workout-status" aria-live="polite"></strong> <span id="workout-time" role="timer"></span></p>
       <p id="workout-rx"></p>
-      <div><button id="workout-prev">Previous</button><button id="workout-next">Next</button><button id="workout-exit">Exit</button></div>
+      <div><button id="workout-prev">Previous</button><button id="workout-done">Done</button><button id="workout-next">Next</button><button id="workout-exit">Exit</button></div>
     </div>
     <div id="viewport">
       <div id="ground"></div>
-      <canvas tabindex="-1" aria-label="3D anatomy. Drag to rotate, pinch or scroll to zoom, and use two fingers or right-drag to pan. Tap a muscle to inspect it."></canvas>
+      <canvas tabindex="-1" role="img" aria-label="3D anatomy. Drag to rotate, pinch or scroll to zoom, and use two fingers or right-drag to pan. Tap a muscle to inspect it."></canvas>
       <div id="annotations"></div>
       <div id="tooltip" hidden></div>
     </div>
+    <p id="loading">Loading anatomy…</p>
     <div class="top">
       <img src="/mark.svg" alt="Ironatomy">
       <strong aria-hidden="true">Ironatomy</strong>
@@ -28,9 +45,13 @@
         <ui-segmented-control-item value="muscular">Muscular</ui-segmented-control-item>
         <ui-segmented-control-item value="skeletal">Skeletal</ui-segmented-control-item>
       </ui-segmented-control>
+      <button id="plan-open">My plan</button>
       <ui-menu id="more">
         <ui-menu-trigger><button aria-label="More options"><i data-icon="more"></i></button></ui-menu-trigger>
         <ui-menu-content>
+          <ui-menu-item value="plan">My plan</ui-menu-item>
+          <ui-menu-item value="profile">Profile</ui-menu-item>
+          <ui-menu-separator></ui-menu-separator>
           <ui-menu-checkbox-item value="labels" default-checked>Muscle labels</ui-menu-checkbox-item>
           <ui-menu-checkbox-item value="pan">Pan by dragging</ui-menu-checkbox-item>
           <ui-menu-separator></ui-menu-separator>
@@ -40,8 +61,7 @@
           <ui-menu-separator></ui-menu-separator>
           <ui-menu-item value="copy">Copy link</ui-menu-item>
           <ui-menu-item value="help">Help and credits</ui-menu-item>
-          <ui-menu-item value="plan">My plan</ui-menu-item>
-          <ui-menu-item value="profile">Profile</ui-menu-item>
+          <ui-menu-separator></ui-menu-separator>
           <ui-menu-item value="reset-profile">Reset profile</ui-menu-item>
         </ui-menu-content>
       </ui-menu>
@@ -134,6 +154,8 @@
         <dt>Inspect</dt><dd>Hover or tap a muscle or bone. Tap empty space to clear the selection.</dd>
         <dt>Exercises</dt><dd>Tap an exercise to play it. Use the arrows or swipe the player bar for the previous or next one. Red marks primary muscles and amber marks supporting muscles.</dd>
         <dt>Animate</dt><dd>Drag the timeline, or pause and press play. Reset view and pose restores the standing pose.</dd>
+        <dt>My plan</dt><dd>See your weekly workout days, built from your profile. Edit profile, in the plan or the menu, changes it.</dd>
+        <dt>Workout</dt><dd>Choose Start workout in My plan. Press Done after each set to start the rest timer, or Skip rest to move on. Previous and Next change exercise, and Exit ends the session.</dd>
       </dl>
       <p>Explore how major muscles contribute to movement. The poses and target groups are illustrative. Individual anatomy and muscle recruitment vary.</p>
       <p><a href="https://github.com/robin38n/human-muscle-rig">human-muscle-rig</a> © 2026 Robin Neubauer, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Adapted from <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/">BodyParts3D</a>, © The Database Center for Life Science licensed under CC Attribution 4.0 International.</p>
@@ -150,6 +172,6 @@
     </template>
   </ui-toast-region>
   <div id="inset" aria-hidden="true"></div>
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

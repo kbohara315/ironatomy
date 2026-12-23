@@ -1,8 +1,8 @@
 # Exercise clips
 
-Each file exports `{ exerciseId: clip }`. `src/solver.js` turns a clip into joint rotations and `src/props.js` draws the equipment. Units are metres and degrees. World axes: **+y up, +z the way the standing figure faces, +x the figure's LEFT**. The floor is y = 0.
+Each file exports `{ exerciseId: clip }`, ending in `satisfies Clips` so `npx tsc` checks every field against the types in `src/types.ts` (`Clip`, `Key`, `Pose`, `Arm`, `Leg`, `Prop`). Give a constant or helper shared between clips its type too (`const stand = {...} satisfies Leg`, `(bend: number): Key[] => ...`). `src/solver.ts` turns a clip into joint rotations and `src/props.ts` draws the equipment. Units are metres and degrees. World axes: **+y up, +z the way the standing figure faces, +x the figure's LEFT**. The floor is y = 0.
 
-```js
+```ts
 goblet: {
   duration: 3.2,              // seconds for one full loop
   view: 60,                   // opening camera azimuth: 0 front, 90 = figure's left side, -90 right side, 180 back
@@ -41,7 +41,7 @@ Use the same method in every key of a clip for a given limb.
 **Hand orientation, one of:**
 - `twist`: forearm rotation. 0 = palm up/forward (supinated), 90 = neutral (hammer), 170 = palm down/back (pronated). Optional `wrist` bends the wrist, + toward the palm.
 - `thumb:[x,y,z]`: direction the thumb side of the fist points along the bar. Overhand grip on a bar in front of the body: left thumb points to the midline `[-1,0,0]`. Underhand: `[1,0,0]`. The wrist stays as straight as it can.
-- `fingers:[x,y,z], palm:[x,y,z]`: flat hand. Fingers' direction and the direction the palm faces. For a hand resting on the floor, use `plantedHand(x,z,elbow)` from `./plantedHand.js`. The optional fourth argument sets the finger direction `[dx,dz]` and the fifth sets the surface height. It accounts for the slight curl of the open fingers.
+- `fingers:[x,y,z], palm:[x,y,z]`: flat hand. Fingers' direction and the direction the palm faces. For a hand resting on the floor, use `plantedHand(x,z,elbow)` from `./plantedHand.ts`. The optional fourth argument sets the finger direction `[dx,dz]` and the fifth sets the surface height. It accounts for the slight curl of the open fingers.
 
 Other arm fields: `grip` 0 open to 1 fist (default 1), `shrug` degrees of shoulder lift, `protract` degrees of shoulder blade moving forward (negative = squeezed back).
 

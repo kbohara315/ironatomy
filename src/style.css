@@ -26,6 +26,8 @@ button,input,select { font: inherit; color: inherit }
 button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; border: 0; background: none; padding: 0; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent }
 button:disabled { opacity: .45; cursor: wait }
 :is(button,input,select,[tabindex]):focus-visible { outline: 3px solid var(--accent); outline-offset: -3px }
+/* These take focus when they open; the ring belongs on the controls inside. */
+:is(ui-drawer-content,ui-dialog-content,ui-menu-content)[tabindex]:focus-visible { outline: 0 }
 [hidden] { display: none!important }
 /* Components are plain unknown tags until the script defines them, so their menus would show as text. */
 :not(:defined) { display: none }
@@ -39,7 +41,7 @@ h2 { font: 800 18px/1.3 var(--display); letter-spacing: -.5px; margin: 18px 0 8p
 }
 
 /* Stage */
-#stage { position: fixed; inset: 0 var(--panel) 0 0; overflow: hidden; background: radial-gradient(ellipse at 50% 42%,#fafbfcbb,transparent 70%), radial-gradient(#dce0e3 .78px,transparent .95px) 50% 50% / 19px 19px, #f5f6f7 }
+#stage { container-type: inline-size; position: fixed; inset: 0 var(--panel) 0 0; overflow: hidden; background: radial-gradient(ellipse at 50% 42%,#fafbfcbb,transparent 70%), radial-gradient(#dce0e3 .78px,transparent .95px) 50% 50% / 19px 19px, #f5f6f7 }
 #viewport { position: absolute; inset: 0; overflow: hidden }
 #viewport.classic { background: radial-gradient(ellipse at 45% 45%, #faf5ec 0%, #ede3da 61%, #dfd2c6 100%) }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab }
@@ -59,6 +61,7 @@ canvas:active { cursor: grabbing!important }
 .pin path { stroke: #777d85; stroke-width: 1.15; fill: none; filter: drop-shadow(0 1px 0 #ffffffbf) }
 .pin b { position: absolute; border-radius: 9px; background: var(--dot); width: 13px; height: 13px; border: 2px solid white; box-shadow: 0 0 0 4px #ffffff48, 0 1px 4px #0003 }
 .pin span { position: absolute; background: white; border-radius: 10px; box-shadow: var(--shadow); border: 1px solid var(--line); padding: 6px 9px; font-size: 12px; font-weight: 600; line-height: 1.2; width: max-content; max-width: 90px; white-space: normal; overflow-wrap: anywhere; transform: translateY(-50%) }
+.pin span::before { content: ''; position: absolute; inset: -9px -4px } /* 44px touch target */
 .pin:focus-visible span { outline: 2px solid var(--accent) }
 #tooltip { pointer-events: none; position: absolute; color: white; background: #23262b; border-radius: 10px; padding: 7px 11px; font-size: 13px; font-weight: 550; max-width: 200px }
 
@@ -66,12 +69,16 @@ canvas:active { cursor: grabbing!important }
 .top { position: absolute; inset: var(--top) 8px auto; display: flex; align-items: center; gap: 8px }
 .top img { width: 32px }
 .top strong { display: none; font: 800 19px var(--display); letter-spacing: -.5px; margin-right: 8px }
-#more { display: block; margin-left: auto }
+#more { display: block }
+#plan-open { margin-left: auto; padding: 0 14px; color: var(--accent-ink); font-size: 14px; font-weight: 700; white-space: nowrap }
 .top button, #selection, ui-segmented-control, ui-menu-content, ui-combobox-content, ui-select-content { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow) }
 ui-segmented-control { position: relative; display: inline-flex; padding: 3px; gap: 1px }
 ui-segmented-control-item { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 11px; color: var(--muted); font-size: 14px; font-weight: 550; cursor: pointer; user-select: none }
 ui-segmented-control-item[data-checked] { background: #222428; color: #fff }
 #body { position: absolute; top: calc(var(--top) + 56px); right: 8px }
+#loading { position: absolute; left: 8px; right: 8px; top: calc((100% - var(--inset,0px)) / 2); margin: 0; text-align: center; color: var(--muted); font-weight: 650; pointer-events: none }
+/* A toast that stays up explains a failed load, so the message must not keep claiming progress. */
+#stage:has(#layers:not([disabled])) #loading, body:has(ui-toast) #loading { display: none }
 #views { position: absolute; left: 50%; bottom: calc(var(--inset,0px) + 10px); translate: -50% }
 #selection { position: absolute; top: calc(var(--top) + 56px); left: 8px; max-width: min(320px, calc(100% - 16px)); display: flex; align-items: flex-start; gap: 4px; padding: 10px 4px 6px 14px; font-size: 13px; line-height: 1.45 }
 @media (max-width: 600px), (orientation: landscape) and (max-height: 520px) { #selection { top: calc(var(--top) + 112px) } } /* below the body switch */
@@ -83,13 +90,16 @@ ui-segmented-control-item[data-checked] { background: #222428; color: #fff }
 ui-drawer-content { display: flex; flex-direction: column; width: 100%; height: var(--h, 90dvh); background: #fff; border-radius: 22px 22px 0 0; box-shadow: 0 -3px 24px #3425120f; overflow: hidden; outline: 0 }
 /* The drawer writes its position inline once it starts; until then the sheet would sit in the page over the body. */
 ui-drawer-content:not([style]) { visibility: hidden }
-ui-drawer-title, #count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+ui-drawer-title, #count, .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 ui-drawer-handle { display: block; flex: none }
 ui-drawer-handle button { width: 100%; height: 22px; min-height: 0 }
-ui-drawer-handle button::after { content: ''; width: 40px; height: 5px; border-radius: 3px; background: #d4d6da }
+ui-drawer-handle button::after { content: ''; width: 40px; height: 5px; border-radius: 3px; background: #8b9098 }
+ui-drawer-handle button { position: relative }
+ui-drawer-handle button::before { content: ''; position: absolute; z-index: 1; top: 0; left: 50%; translate: -50%; width: 88px; height: 44px } /* 44px target over the player's blank middle */
 #player { flex: none; display: grid; grid-template-columns: 44px minmax(0,1fr) 44px 44px; grid-template-rows: minmax(44px,auto) 44px; gap: 0 4px; align-items: center; padding: 0 10px; touch-action: pan-y; background: #fff }
 #play { width: 44px; border-radius: 50%; background: var(--accent); color: #fff }
 @media (hover:hover) { #play:hover { background: #dc3916 } }
+#play:focus-visible { outline-color: #1c1e22; outline-offset: 2px }
 #play svg { fill: currentColor; width: 18px }
 #name { padding: 0 6px; font: 800 16px/1.2 var(--display); letter-spacing: -.35px }
 #scrub { grid-column: 1/3; padding: 0 12px }
@@ -124,13 +134,14 @@ ui-tabs-panel[value=details] { padding: 0 16px var(--room) }
 #search input { min-height: 44px }
 #gear button { justify-content: space-between; font-size: 15px }
 ui-select-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-#search input:focus-visible { border-color: var(--accent); outline: 0 }
+#search input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: 0 }
 ui-combobox-content, ui-select-content { display: block; width: max(var(--anchor-width), min(300px, 90vw)); max-height: min(320px, var(--available-height, 320px)); overflow-y: auto; padding: 6px; outline: 0 }
 ui-combobox-empty { display: block; padding: 12px; color: var(--muted); font-size: 15px }
 ui-combobox-empty:not([data-empty]) { display: none }
 ui-select-item[data-selected] { font-weight: 700; color: var(--accent-ink) }
 
 #results { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); grid-auto-rows: min-content; align-content: start; gap: 6px; padding: 0 12px var(--room); scroll-padding: 40px 0 var(--room) }
+#results:not(:has(*)) { display: block; padding-top: 24px; text-align: center; color: var(--muted) }
 #results :is(h3, .more) { grid-column: 1/-1 }
 #results .more { justify-self: center; padding: 0 20px; border: 1px solid var(--line); border-radius: 99px; font-weight: 600 }
 #results h3 { margin-top: 6px; font-size: 12px; color: var(--muted); font-weight: 700; letter-spacing: .04em; text-transform: uppercase }
@@ -151,6 +162,7 @@ li + li { margin-top: 10px }
 ui-menu-content { min-width: 210px; max-height: var(--available-height); overflow-y: auto; padding: 6px; outline: 0 }
 ui-menu-item, ui-menu-checkbox-item, ui-combobox-item, ui-select-item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 15px; cursor: pointer; outline: 0 }
 ui-menu-item { padding-left: 38px }
+ui-menu-item[value=reset-profile] { color: #a62e16 }
 ui-menu-checkbox-item::before { content: ''; width: 16px; text-align: center; color: var(--accent-ink); font-weight: 800 }
 ui-menu-checkbox-item[data-checked]::before { content: '✓' }
 [data-highlighted] { background: var(--hover) }
@@ -178,16 +190,20 @@ ui-toast-action button { padding: 0 12px; color: #ffb09c; font-weight: 700 }
   :root { --panel: clamp(400px, 30vw, 560px) }
   .top strong { display: block }
   #chips, #areas { flex-wrap: wrap }
+  #areas { flex: 0 1 auto; min-width: 0 }
   .exercise-card { padding: 8px 10px }
 }
+@container (max-width: 480px) { .top strong { display: none } }
+@container (max-width: 370px) { .top img { display: none } .top ui-segmented-control-item { padding: 0 10px } }
 /* Short screens: the panel scrolls as a whole and the player stays in view. */
 @media (orientation: landscape) and (max-height: 520px) {
-  ui-drawer-content { overflow-y: auto; scroll-padding-top: 100px; padding-top: 0 }
+  ui-drawer-content { overflow-y: auto; scroll-padding-top: 140px; padding-top: 0 }
   #player { position: sticky; top: 0; z-index: 1 }
   ui-tabs, ui-tabs-panel, #results { flex: none }
   #results, ui-tabs-panel[value=details] { overflow: visible }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none!important; animation: none!important } }
+@media (max-width: 360px), (orientation: landscape) and (max-height: 520px) and (max-width: 700px) { #search input, #gear button { padding: 0 10px } #gear button { font-size: 14px } #filters { grid-template-columns: minmax(0,1fr) auto } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { transition: none!important; animation: none!important } }
 
 /* Onboarding */
 .onboarding-overlay { position: fixed; inset: 0; box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: auto; padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); border: 0; background: transparent; overflow: hidden }
@@ -206,22 +222,38 @@ ui-toast-action button { padding: 0 12px; color: #ffb09c; font-weight: 700 }
 .onboarding-field textarea { min-height: 72px; resize: vertical }
 .onboarding-errors { min-height: 0; color: #a62e16; font-size: 14px }
 .onboarding-errors:empty { display: none }
+.onboarding-errors p { margin: 0 0 8px }
+.onboarding-field [aria-invalid] { border-color: #a62e16 }
+.onboarding-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 6px; overflow-wrap: anywhere }
+.onboarding-row button { flex: none }
+.onboarding-content:has(.onboarding-row) { padding-right: 12px }
+.onboarding-content > .onboarding-warning { color: var(--muted); font-size: 13px }
 .onboarding-actions { flex: none; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; padding-top: 8px }
 .onboarding-actions button, .onboarding-top button, .onboarding-content button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 11px; background: #fff; font-weight: 650 }
 .onboarding-actions .primary { border-color: var(--accent); background: var(--accent); color: white }
-.onboarding-content > p { padding: 6px 0 }
+.onboarding-content > p { margin: 0; padding: 6px 0 }
 @media (max-width: 420px) { .onboarding-panel { padding: 14px 12px; border-radius: 18px } .onboarding-gear { grid-template-columns: 1fr } }
 @media (min-width: 600px) { .onboarding-gear { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 @media (orientation: landscape) and (max-height: 520px) { .onboarding-panel { padding-block: 10px } .onboarding-panel h1 { margin: 8px 0 } .onboarding-actions { margin-top: 4px; padding-top: 4px } }
 
 /* Workout bar */
-#workout { position: absolute; z-index: 2; left: 8px; right: 8px; bottom: calc(var(--inset, 0px) + env(safe-area-inset-bottom) + 8px); display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 2px 8px; max-width: 520px; margin-inline: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 14px; background: #fffffff2; box-shadow: var(--shadow); font-size: 12px; line-height: 1.25 }
+#workout { position: absolute; z-index: 2; left: 8px; right: 8px; bottom: calc(var(--inset, 0px) + env(safe-area-inset-bottom) + 8px); display: grid; grid-template-columns: minmax(0,1fr); gap: 2px; max-width: 520px; margin-inline: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 14px; background: #fffffff2; box-shadow: var(--shadow); font-size: 12px; line-height: 1.25 }
 #workout[hidden] { display: none }
 /* The bar takes the camera buttons' place during a workout: stacking it above them covered the figure on short screens. Exit brings them back. */
 #stage:has(#workout:not([hidden])) #views { display: none }
-#workout strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px }
-#workout p { grid-column: 1; margin: 0; color: var(--muted) }
-#workout > div { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 3px }
-#workout button { min-width: 44px; min-height: 44px; padding: 0 7px; border: 1px solid var(--line); border-radius: 10px; background: white; font-size: 12px; font-weight: 650 }
+#workout > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px }
+#workout p { margin: 0; color: var(--muted) }
+#workout-status { color: #23262b; font-size: 15px }
+#workout-time { color: #23262b; font-size: 20px; font-weight: 750; font-variant-numeric: tabular-nums }
+#workout > div { display: flex; gap: 4px; margin-top: 2px }
+#workout button { min-width: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: white; font-size: 12px; font-weight: 650 }
 #workout button:disabled { opacity: .45 }
-@media (max-width: 360px) { #workout { gap: 2px 4px; padding: 4px } #workout button { padding-inline: 4px; font-size: 11px } }
+#workout #workout-done { flex: 1; border-color: transparent; background: #c9381a; color: #fff; font-size: 15px }
+/* Short phones: set and reps share a line, and the muscle card would cover the figure. */
+@media (orientation: portrait) and (max-height: 600px) {
+  #workout { grid-template-columns: auto minmax(0,1fr); gap: 0 8px; padding: 4px 6px; align-items: center }
+  #workout > :is(strong, div) { grid-column: 1/-1 }
+  #workout-status { font-size: 13px }
+  #workout-time { font-size: 16px }
+  #stage:has(#workout:not([hidden])) #selection { display: none }
+}
