@@ -5,16 +5,26 @@ import '@ui-sdk/web/tabs'
 import '@ui-sdk/web/toggle'
 import '@ui-sdk/web/menu'
 import '@ui-sdk/web/dialog'
+import '@ui-sdk/web/popover'
 import '@ui-sdk/web/select'
 import '@ui-sdk/web/combobox'
 import { toast } from '@ui-sdk/web/toast'
-import { createElement, Play, Pause, SkipBack, SkipForward, Repeat, Ellipsis, Search, X, ChevronDown } from 'lucide'
+import { createElement, Play, Pause, SkipBack, SkipForward, Repeat, Ellipsis, Search, X, ChevronDown, Layers, Plus, Minus } from 'lucide'
 import { muscles, names } from './catalog.ts'
 import { exercises, groups, searchScore } from './exercises.ts'
 import { equipment, idFromHash, load, remember, save, sections } from './library.ts'
-import { buildPlan, recommend } from './recommendations.ts'
-import { endRest, historyEntry, isComplete, logSet, move, startWorkout, tick as tickWorkout } from './workout.ts'
-import type { Body, CameraView, Layer, Plan, Profile, SavedState, Workout } from './types.ts'
+import { alternatives, buildPlan, recommend } from './recommendations.ts'
+import { nextDay } from './history.ts'
+import { addRest, endRest, finish, historyEntry, isComplete, logSet, move, startWorkout, swap, tick as tickWorkout, undoSet } from './workout.ts'
+import { heat, weeklySets } from './training.ts'
+import { createTrain } from './train.ts'
+import { applyTheme, initSettings } from './settings.ts'
+import { initInstall } from './install.ts'
+import { startOffline } from './offline.ts'
+import { ask } from './ask.ts'
+import { bindKeys } from './keys.ts'
+import { prime, restCue } from './cue.ts'
+import type { Body, CameraView, Exercise, Highlight, Layer, Plan, Profile, SavedState, Workout } from './types.ts'
 let saveFailureShown = false, saveFailureToast: string | undefined
 const saveState = (state: SavedState) => {
   const ok = save(state)
@@ -31,47 +41,33 @@ let missed = false
 const miss = (e: StorageEvent) => { if (e.key === 'ironatomy') missed = true }
 addEventListener('storage', miss)
 let saved = load()
-let completedFirstSetup = false
-// Fetched while the wizard is up, so the app opens promptly after it; a failure still surfaces at the await below.
-const lazy = Promise.all([import('./clips/index.ts'), import('./model.ts'), import('./viewer.ts')])
-lazy.catch(() => {})
-if (saved.setup) {
-  const { runOnboarding } = await import('./onboarding.ts').catch(halt('Setup failed to load.'))
-  const profile = await runOnboarding({ mode:'first', state:saved, onCheckpoint:draft => saveState({ ...load(), draft }) })
-  if (profile) {
-    completedFirstSetup = true
-    const fresh = load() // other tabs may have written while the wizard was open
-    const area = recommend(profile, exercises).defaultArea ?? fresh.area
-    saved = { ...fresh, profile, draft:null, body:profile.body, gear:profile.gear, area }
-    saveState(saved)
-  }
-}
-const [{ clips }, { loadModel }, { createViewer }] = await lazy.catch(halt('Anatomy failed to load.'))
+initInstall() // before the wait below: the browser offers installing only once
+const [{ clips }, { loadModel }, { createViewer }] = await Promise.all([import('./clips/index.ts'), import('./model.ts'), import('./viewer.ts')]).catch(halt('Anatomy failed to load.'))
 removeEventListener('storage', miss)
 if (missed) saved = { ...saved, ...fromStorage() }
 
-const icons = { play:Play, prev:SkipBack, next:SkipForward, repeat:Repeat, more:Ellipsis, search:Search, close:X, down:ChevronDown }
+const icons = { play:Play, prev:SkipBack, next:SkipForward, repeat:Repeat, more:Ellipsis, search:Search, close:X, down:ChevronDown, layers:Layers, plus:Plus, minus:Minus }
 document.querySelectorAll<HTMLElement>('[data-icon]').forEach(i => i.replaceWith(createElement(icons[i.dataset.icon as keyof typeof icons])))
 
 type UI = HTMLElementTagNameMap
-const [drawer, stage, play, scrub, results, views, layers, areas, bodies] =
-  ['ui-drawer', '#stage', '#play', '#scrub', '#results', '#views', '#layers', '#areas', '#body'].map($) as
-  [UI['ui-drawer'], HTMLElement, HTMLButtonElement, UI['ui-slider'], HTMLElement, UI['ui-segmented-control'], UI['ui-segmented-control'], UI['ui-toggle-group'], UI['ui-segmented-control']]
+const [tabs, drawer, stage, play, scrub, results, views, layers, areas, bodies] =
+  ['ui-tabs', 'ui-drawer', '#stage', '#play', '#scrub', '#results', '#views', '#layers', '#areas', '#body'].map($) as
+  [UI['ui-tabs'], UI['ui-drawer'], HTMLElement, HTMLButtonElement, UI['ui-slider'], HTMLElement, UI['ui-segmented-control'], UI['ui-segmented-control'], UI['ui-toggle-group'], UI['ui-segmented-control']]
 const wide = matchMedia('(min-width: 821px), (orientation: landscape) and (max-height: 520px)')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const PAGE = 40
 // Opens on the link, else a recent exercise, then the selected area's first exercise.
 const firstInArea = (name: string | null, equipmentFilter = saved.gear) => Object.values(groups[name!] ?? {}).flat().find(id => !equipmentFilter || exercises[id].equipment.includes(equipmentFilter)) ?? Object.values(groups[name!] ?? {}).flat()[0]
-const openedOnLink = !!idFromHash(location.hash) // choose() rewrites the hash, so remember the incoming link now
 // Reloading keeps the workout exercise's own link in the address bar, so that one is not an explicit deep link.
 const workoutId = (w: Workout | null) => w?.exercises[w.index]?.id
 const linked = idFromHash(location.hash) === workoutId(saved.workout) ? null : idFromHash(location.hash)
-if (saved.workout) saved = { ...saved, workout:tickWorkout(saved.workout, Date.now()) } // a rest may have ended while the app was closed
 let active = linked ?? workoutId(saved.workout) ?? saved.recent.find(id => exercises[id].area === saved.area && (!saved.gear || exercises[id].equipment.includes(saved.gear))) ?? firstInArea(saved.area) ?? 'push_up'
 let viewer: ReturnType<typeof createViewer> | undefined, model: Awaited<ReturnType<typeof loadModel>> | undefined, body = saved.body, wantedBody = body, selected: string | null | undefined, area = exercises[active].area, tab = area, muscle: string | null = null, gear = saved.gear, recent = saved.recent, limit = PAGE, mode: Layer = 'muscular', wanted: Layer = mode
-let labels = true, loop = true, rate = 1, playing = false, demo = false, progress = 0, previous: number | null | undefined, frame: number, ids: string[] = []
+let overview: Highlight | null = null, map: 'today' | 'week' = 'today' // the standing body on the Train tab, instead of an exercise
+let labels = true, loop = true, laps = 0, rate = 1, playing = false, demo = false, progress = 0, previous: number | null | undefined, frame: number, ids: string[] = []
 let lost: string | undefined // the toast shown while the WebGL context is lost
-let dialogOpen = false, drafting = false, restOver = 0, shownRestEnd: number | null = null
+let dialogOpen = false, applyUpdate: (() => void) | undefined, updateToast: string | undefined
+const state = document.body.dataset
 let planCache: Plan | undefined, planProfileKey: string, planModule: typeof import('./plan.ts') | undefined
 
 // Sheet height and snap points depend on the safe-area insets (read from a probe element).
@@ -80,19 +76,24 @@ let sheetHeight: number
 function snaps() {
   sheetHeight = innerHeight - (wide.matches ? 0 : 56 + parseFloat(probe.paddingTop))
   root.setProperty('--h', sheetHeight + 'px')
-  drawer.setAttribute('snap-points', wide.matches ? '1' : `${116 + parseFloat(probe.paddingBottom)}px,0.5,1`)
+  drawer.setAttribute('snap-points', wide.matches ? '1' : `${158 + parseFloat(probe.paddingBottom)}px,0.5,1`)
 }
 snaps()
 
 function repaint() {
-  const exercise = exercises[active]
-  viewer?.paint(mode, exercise, selected)
-  const tagged = selected ? [selected] : mode === 'skeletal' ? ['skull','ribs','femur','scapula','hip_bone'] : [...exercise.primary, ...exercise.secondary]
-  viewer?.labels(labels && !demo ? tagged : [], exercise.secondary)
+  const target: Exercise | Highlight = overview ?? exercises[active]
+  viewer?.paint(mode, target, selected)
+  stage.toggleAttribute('data-heat', !!overview?.heat && !selected)
+  const tagged = selected ? [selected] : overview?.heat ? Object.keys(overview.heat) : mode === 'skeletal' && !overview ? ['skull','ribs','femur','scapula','hip_bone'] : [...target.primary, ...target.secondary]
+  viewer?.labels(labels && !demo ? tagged : [], target.secondary)
   $('#selection').hidden = !selected
   if (selected) {
+    const count = sections({ muscle: selected }, '').flatMap(([, members]) => members).length, sets = weeklySets(saved.history)[selected]
     $('#selection strong').textContent = names[selected]
-    $('#selection p').textContent = [muscles[selected]?.[2], !sections({ muscle: selected }, '').length && 'No exercise trains it yet.'].filter(Boolean).join(' ')
+    $('#selection small').textContent = muscles[selected]?.[1] ?? ''
+    $('#selection p').textContent = [muscles[selected]?.[2], sets && `${sets} ${sets === 1 ? 'set' : 'sets'} in the last 7 days.`, !count && 'No exercise trains it yet.'].filter(Boolean).join(' ')
+    $('#selection-go').hidden = !count
+    $('#selection-go').textContent = `See ${count} ${count === 1 ? 'exercise' : 'exercises'}`
   }
   for (const b of $('#targets').children as HTMLCollectionOf<HTMLElement>) b.setAttribute('aria-pressed', (b.dataset.id === selected) as unknown as string) // the DOM stringifies it
 }
@@ -113,18 +114,26 @@ function select(id: string | null | undefined, fromList = false) {
     muscular()
     lower()
     reset(muscles[id][3] ?? 'front')
-    $<UI['ui-tabs']>('ui-tabs').value = 'list' // the tap filtered the exercises, so show them
-    $('#selection button').focus()
+    showSelected()
   } else repaint()
+}
+// The tap already filtered the exercises, so show them. The body keeps the muscle, not an exercise.
+function showSelected() {
+  overview = null
+  repaint()
+  tabs.value = state.tab = 'list'
+  raise()
+  $('#selection-close').focus()
 }
 function deselect() {
   selected = null
   repaint()
 }
 $('#targets').onclick = e => (e.target as Element).closest('button') && select((e.target as Element).closest('button')!.dataset.id, true)
-$('#selection button').onclick = () => { select(null); $('canvas').focus() }
+$('#selection-close').onclick = () => { select(null); $('canvas').focus() }
+$('#selection-go').onclick = showSelected
 // Choosing a label rebuilds the labels, so move focus to the description.
-$('#annotations').onclick = () => $('#selection button').focus()
+$('#annotations').onclick = () => $('#selection-close').focus()
 const seconds = () => clips[active]?.duration ?? 3
 
 function showExercise() {
@@ -143,13 +152,13 @@ const cardTemplate = document.createElement('button')
 cardTemplate.className = 'exercise-card'
 cardTemplate.innerHTML = '<img loading="lazy" alt=""><span><strong></strong><small></small><small></small></span>'
 function exerciseCard(id: string) {
-  const { name, area, primary, equipment } = exercises[id]
+  const { name, primary, equipment } = exercises[id]
   const card = cardTemplate.cloneNode(true) as HTMLButtonElement
   const [img, title, muscle, gear] = card.querySelectorAll('img, strong, small') as unknown as [HTMLImageElement, HTMLElement, HTMLElement, HTMLElement] // the template above fixes these
   card.dataset.id = id
   img.src = `thumbs/${id}.webp`
   title.textContent = name
-  muscle.textContent = `${area} · ${primary.map(key => muscles[key][0]).join(', ')}`
+  muscle.textContent = primary.map(key => muscles[key][0]).join(', ')
   gear.textContent = equipment.join(' + ')
   return card
 }
@@ -169,8 +178,8 @@ function renderList(more = false) {
     return [...heading ? [title] : [], ...page.map(exerciseCard)]
   }))
   if (!ids.length) results.textContent = gear ? `No ${tab === 'Recent' ? 'recent ' : ''}exercises here use ${gear}.` : 'Nothing here yet. Play an exercise and it will show up.'
-  $('#count').textContent = ids.length ? ids.length + ' exercises' : results.textContent
-  $<HTMLButtonElement>('#prev').disabled = $<HTMLButtonElement>('#next').disabled = !model || !ids.length
+  $('#count').textContent = ids.length ? `${ids.length} ${ids.length === 1 ? 'exercise' : 'exercises'}` : results.textContent
+  stepButtons()
   if (!ids.length && gear) {
     const button = document.createElement('button')
     button.className = 'more'
@@ -226,12 +235,13 @@ areas.addEventListener('valuechange', e => {
 // Pass what this call changes. Another tab's change can still be queued behind the tap that led here, so the rest of the shared
 // record comes from storage. saved.body is the preference, not necessarily the body shown.
 function persist(own: Partial<SavedState> = {}) {
-  const { workout, history:logged, profile, draft, gear:storedGear, body, setup, readOnly } = load()
-  const shared = saveFailureShown || readOnly || setup === 'first' ? {} : { workout, profile, draft, gear:storedGear, body } // else storage lags behind this tab, or is empty
+  const { workout, history:logged, profile, draft, settings, gear:storedGear, body, setup, readOnly } = load()
+  const shared = saveFailureShown || readOnly || setup === 'first' ? {} : { workout, profile, draft, settings, gear:storedGear, body } // else storage lags behind this tab, or is empty
   // load() drops an abandoned workout and keeps its sets only in the history it returns, so take both before saving.
-  if (!('workout' in own) && 'workout' in shared && saved.workout && !workout) {
+  if (!('workout' in own) && 'workout' in shared && !workout) {
+    const running = saved.workout
     saved = { ...saved, workout:null, history:logged }
-    paintWorkout()
+    if (running) paintTrain()
   }
   return saveState({ ...saved, area, gear, recent, ...shared, ...own })
 }
@@ -249,11 +259,13 @@ const onceLoaded = (action: () => void) => model ? action() : toast('The anatomy
 async function exclusive(flow: () => Promise<void>) {
   if (dialogOpen) return
   dialogOpen = true
-  try { await flow() } finally { dialogOpen = false }
+  try { await flow() } finally {
+    dialogOpen = false
+    matchStage() // another tab may have moved the session on meanwhile
+  }
 }
 const showMyPlan = () => exclusive(planFlow)
-const editProfile = () => exclusive(() => editFlow(true))
-const resetProfile = () => exclusive(resetFlow)
+const editProfile = () => exclusive(editFlow)
 // Retry reloads: a browser may keep a failed import failed until then.
 const lazyDialog = <T>(module: Promise<T>) => module.catch(error => {
   console.error(error)
@@ -261,84 +273,141 @@ const lazyDialog = <T>(module: Promise<T>) => module.catch(error => {
   return undefined
 })
 async function planFlow(): Promise<void> {
-  if (!saved.profile) {
-    await editFlow(false)
-    if (!saved.profile) return
-  }
+  if (!saved.profile) return editFlow()
   planModule ??= await lazyDialog(import('./plan.ts'))
   const profile = saved.profile
   if (!planModule || !profile) return
   const plan = getPlan(profile)
   pause()
-  const result = await planModule.openPlan({ plan, profile, history: saved.history ?? [] })
-  if (result.type === 'view') choose(result.id)
-  else if (result.type === 'start') beginWorkout(plan, result.day)
-  else if (result.type === 'edit') await editFlow(true)
+  const result = await planModule.openPlan({ plan, profile, history:saved.history, unit:saved.settings.unit })
+  if (result.type === 'view') {
+    choose(result.id, true, 'push')
+    goTo('details')
+    play.focus()
+  } else if (result.type === 'start') await beginWorkout(result.day)
+  else if (result.type === 'edit') await editFlow()
 }
-async function editFlow(openPlan: boolean): Promise<void> {
+async function editFlow(): Promise<void> {
   const wizard = await lazyDialog(import('./onboarding.ts'))
   if (!wizard) return
-  const profile = await wizard.runOnboarding({ mode:'edit', state:{ ...saved, profile:saved.profile ?? { body, gear } } }) // a migrated user has no profile yet: start from what they use now
-  if (profile) { applyProfile(profile); if (openPlan) await planFlow() }
+  const profile = await wizard.runOnboarding(saved.profile ? { mode:'edit', state:saved }
+    : { mode:'first', state:{ draft:saved.draft, profile:{ body, gear } }, onCheckpoint:draft => { saved = { ...saved, draft }; persist({ draft }) } })
+  if (profile) applyProfile(profile)
+  else paintTrain() // a draft may be waiting now
 }
-async function resetFlow() {
-  if (!confirm('Reset your profile? Your recent exercises and logged workouts will be kept.')) return
-  const wizard = await lazyDialog(import('./onboarding.ts')) // before anything is cleared
-  if (!wizard) return
-  setWorkout(null)
-  saved = { ...saved, area, gear, recent, profile:null, draft:{ step:'body', answers:{} } } // live viewer choices; the draft makes an immediate reload resume setup
-  saveState(saved)
-  drafting = true
-  const profile = await wizard.runOnboarding({ mode:'first', state:saved, onCheckpoint:draft => { saved = { ...saved, draft }; persist({ draft }) } })
-  drafting = false
-  if (profile) { applyProfile(profile); await planFlow() }
+async function resetProfile() {
+  if (!await ask({ title:'Reset your profile?', text:'Your plan is removed. Logged workouts and recent exercises stay.', yes:'Reset', no:'Cancel' })) return
+  updateWorkout(() => null)
+  saved = { ...saved, profile:null, draft:null }
+  persist({ profile:null, draft:null })
+  goTo('train')
+  $('#train [data-key=primary]')?.focus()
 }
-function paintWorkout() {
-  const workout = saved.workout, bar = $('#workout')
-  bar.hidden = !workout
-  if (workout) {
-    const item = workout.exercises[workout.index], resting = workout.restEndsAt !== null
-    const set = item && `Set ${Math.min(workout.set + 1, item.sets)} of ${item.sets}`
-    const logged = item && !resting && workout.set >= item.sets // revisited after all its sets
-    const next = item && (workout.set < item.sets ? set.toLowerCase() : exercises[workout.exercises[workout.index + 1]?.id]?.name ?? 'finish')
-    const text = (selector: string, value: string) => { const el = $(selector); if (el.textContent !== value) el.textContent = value } // live regions repeat rewritten text
-    text('#workout-title', item ? `${workout.index + 1} / ${workout.exercises.length} · ${exercises[item.id].name}` : 'Workout complete')
-    text('#workout-status', !item ? `${workout.done} sets logged` : resting ? `Rest, then ${next}` : logged ? item.sets === 1 ? 'Set done' : `All ${item.sets} sets done` : set)
-    text('#workout-rx', !item ? '' : `${item.holdSeconds ? `${item.holdSeconds} s hold` : `${item.reps!.join('-')} reps`}${item.perSide ? ' · per side' : ''} · rest ${item.restSeconds} s`)
-    text('#workout-done', !item ? 'My plan' : resting ? 'Skip rest' : logged ? 'Next' : 'Done')
-    $('#workout-prev').hidden = $('#workout-next').hidden = !item // a finished workout is already in the history
-    $<HTMLButtonElement>('#workout-prev').disabled = workout.index === 0
-    text('#workout-next', workout.index === workout.exercises.length - 1 ? 'Finish' : 'Next')
-  }
+
+// The Train tab: today's session, the running workout or its summary.
+const session = () => !saved.workout ? 'none' : isComplete(saved.workout) ? 'done' : 'active'
+const train = createTrain($('#train'), {
+  setup:editProfile,
+  openPlan:() => onceLoaded(showMyPlan),
+  start:day => onceLoaded(() => beginWorkout(day)),
+  map:kind => { map = kind; showOverview(); paintTrain() },
+  log:entry => { if (saved.settings.sound) prime(); updateWorkout(w => w && logSet(w, Date.now(), entry)) },
+  skipRest:() => updateWorkout(w => w && endRest(w)),
+  addRest:seconds => updateWorkout(w => w && addRest(w, seconds)),
+  undo:() => updateWorkout(w => w && undoSet(w)),
+  alternatives:() => saved.workout ? alternatives(saved.workout.exercises[saved.workout.index], saved.profile ?? { gear }, exercises, saved.workout.exercises.map(item => item.id)) : [],
+  swap:item => updateWorkout(w => w && swap(w, item)),
+  finish:() => {
+    updateWorkout(w => w && finish(w))
+    navigator.storage?.persist?.().catch(() => {}) // a request: the browser may still clear the data
+  },
+  discard:() => updateWorkout(() => null),
+  close:() => updateWorkout(() => null),
+})
+function paintTrain() {
+  state.session = session()
+  $('#name').ariaLive = state.session === 'active' ? 'off' : 'polite' // the Train panel announces the session
+  const plan = saved.profile ? getPlan(saved.profile) : null
+  train.render({ saved, plan, day:plan ? nextDay(plan, saved.history) : 0, map, ready:!!model })
   countdown()
   keepAwake()
-  cover()
+  offerUpdate()
+  stepButtons()
 }
-// auto: the rest timer made the change, not a tap.
-function setWorkout(next: Workout | null, auto = false) {
-  const before = saved.workout
-  if (next === before) return
-  let history = saved.history ?? []
-  // Exit and starting another workout also end this one, and its logged sets still count.
-  const ended = (before && !isComplete(before) && (next?.startedAt !== before.startedAt ? before : isComplete(next!) ? next : null)) as Workout | null // false acts as null below
-  if (ended?.done) history = [historyEntry(ended, Date.now()), ...history].slice(0, 100)
-  saved = { ...saved, workout:next, history }
-  const failing = saveFailureShown
-  if (!persist({ workout:next }) && failing && ended?.done) toast('This workout could not be saved.')
-  if (model && workoutId(next) && (next!.startedAt !== before?.startedAt || next!.index !== before!.index)) pick(next!.exercises[next!.index].id, 'replace', !(auto && reduced))
-  paintWorkout()
+// Its plan may use exercises that the list hides, so a session can always move on.
+function stepButtons() {
+  $<HTMLButtonElement>('#prev').disabled = $<HTMLButtonElement>('#next').disabled = !model || !ids.length && session() !== 'active'
+}
+// The standing body, showing what the due session trains, what this one trained or what the last seven days did.
+function showOverview() {
+  const plan = saved.profile && getPlan(saved.profile), done = session() === 'done' && saved.workout
+  if (!plan && !done) return
+  const ids = (done ? done.exercises.filter(item => item.logged) : plan!.days[nextDay(plan!, saved.history)].exercises).map(item => item.id)
+  const all = (role: 'primary' | 'secondary') => [...new Set(ids.flatMap(id => exercises[id][role]))], primary = all('primary')
+  overview = map === 'week' && !done ? { primary:[], secondary:[], heat:heat(weeklySets(saved.history)) } : { primary, secondary:all('secondary').filter(id => !primary.includes(id)) }
+  selected = null
+  history.replaceState(null, '', location.pathname + location.search) // no exercise is open, so a reload comes back here
+  reset('front')
+}
+// Puts on the body what the open tab is about.
+function matchStage() {
+  if (!model) return
+  const current = session() === 'active' && workoutId(saved.workout)
+  if (state.tab === 'train') {
+    if (current) { if (active !== current || overview || !demo) choose(current, !reduced, 'replace') }
+    else if (saved.profile || session() === 'done') showOverview()
+    else if (!demo) choose(active, !reduced)
+  } else if (overview) choose(active, !reduced, 'replace')
+}
+function goTo(tab: 'train' | 'list' | 'details') {
+  tabs.value = state.tab = tab
+  paintTrain()
+  matchStage()
+  raise()
+}
+function raise() {
+  if (state.snap === 'low') { drawer.snapPoint = .5; cover(.5) }
+}
+tabs.addEventListener('valuechange', e => goTo(e.detail.value as 'train'))
+const stepOf = (w: Workout | null) => w && [w.startedAt, w.index, w.exercises[w.index]?.id, w.set, w.done, w.restEndsAt !== null].join()
+// Reads, changes and writes in one go: another tab may have moved the session on while this page was frozen and got no storage event.
+// A tap counts for the step it was aimed at, or not at all. auto: the rest timer made the change, not a tap.
+function updateWorkout(change: (w: Workout | null) => Workout | null, auto = false) {
+  const seen = stepOf(saved.workout), stored = load(), failing = saveFailureShown
+  if (!failing && !stored.readOnly && stored.setup !== 'first') saved = { ...saved, workout:stored.workout, history:stored.history }
+  const before = saved.workout, moved = stepOf(before) !== seen, next = moved ? before : change(before)
+  if (moved) persist({ workout:before }) // after the clock was set back, load() changes the times every time and every tap would look late
+  if (next !== before) {
+    // Ending early and starting another workout also end this one, and its logged sets still count.
+    const ended = (before && !isComplete(before) && (next?.startedAt !== before.startedAt ? before : isComplete(next!) ? next : null)) as Workout | null // false acts as null below
+    saved = { ...saved, workout:next, history:ended?.done ? [historyEntry(ended, Date.now()), ...saved.history].slice(0, 100) : saved.history }
+    if (!persist({ workout:next }) && failing && ended?.done) toast('This workout could not be saved.')
+  }
+  const id = workoutId(next)
+  if (model && id && next !== before && (next!.startedAt !== before?.startedAt || next!.index !== before!.index || id !== workoutId(before))) pick(id, 'replace', !(auto && reduced))
+  paintTrain()
+  if (state.tab === 'train' && session() !== 'active' && (moved || next !== before)) matchStage()
+}
+async function beginWorkout(day: number) {
+  if (!saved.profile) return
+  const items = getPlan(saved.profile).days[day], running = saved.workout
+  if (!items?.exercises.length) return
+  if (running?.done && !isComplete(running) && !await ask({ title:'End the current workout?', text:`Its ${running.done} logged ${running.done === 1 ? 'set' : 'sets'} will be saved.`, yes:'Save and start new', no:'Keep going' })) return
+  if (saved.settings.sound) prime()
+  tabs.value = state.tab = 'train'
+  updateWorkout(() => startWorkout(items, day, Date.now()))
 }
 // What tabs share. Body and area are left out: each tab keeps its own viewer choices.
 function fromStorage(): Partial<SavedState> {
-  const { workout, history, profile, draft, gear, recent, readOnly } = load()
+  const { workout, history, profile, draft, settings, gear, recent, readOnly } = load()
   // A newer version's record: keep what this tab has in memory.
-  return readOnly ? { readOnly } : { workout, history, profile, draft, gear, recent, readOnly }
+  return readOnly ? { readOnly } : { workout, history, profile, draft, settings, gear, recent, readOnly }
 }
 // Another tab saved: adopt it, or this tab's next save would undo it. Nothing is written back here.
-addEventListener('storage', e => {
-  if (e.key !== 'ironatomy') return
-  const next = fromStorage()
-  saved = { ...saved, ...next, ...(drafting && { draft:saved.draft }) }
+function adopt() {
+  if (saveFailureShown) return // this tab holds changes that storage does not
+  const next = fromStorage(), before = stepOf(saved.workout), planned = !!saved.profile
+  saved = { ...saved, ...next }
   const { gear:nextGear = gear, recent:nextRecent = recent } = next
   const geared = nextGear !== gear, played = String(nextRecent) !== String(recent)
   if (geared || played) {
@@ -349,32 +418,34 @@ addEventListener('storage', e => {
     else chips()
     fill()
   }
-  paintWorkout()
-})
-function mayEndWorkout() {
-  const workout = saved.workout
-  return !workout?.done || isComplete(workout) || confirm(`End this workout? Your ${workout.done} logged ${workout.done === 1 ? 'set' : 'sets'} will be saved.`)
+  applyTheme(saved.settings.theme)
+  settings.render()
+  paintTrain()
+  if (state.tab === 'train' && !dialogOpen && (stepOf(saved.workout) !== before || !!saved.profile !== planned)) matchStage()
 }
-function beginWorkout(plan: Plan, dayIndex: number) {
-  const day = plan.days[dayIndex]
-  if (day?.exercises.length && mayEndWorkout()) setWorkout(startWorkout(day, dayIndex, Date.now()))
-}
+addEventListener('storage', e => { if (e.key === 'ironatomy') adopt() })
+// A page kept by the back button gets no storage events meanwhile.
+addEventListener('pageshow', e => { if (e.persisted) adopt() })
+const trainTab = $('#train-label').closest('button')!
 let restTimer: ReturnType<typeof setInterval>
 function countdown() {
   clearInterval(restTimer)
-  const end = saved.workout?.restEndsAt ?? null
-  // However the end arrived (this timer or another tab), note a rest that ran out by itself.
-  if (shownRestEnd !== null && end === null && Date.now() >= shownRestEnd) restOver = Date.now()
-  shownRestEnd = end
+  const workout = saved.workout, end = workout?.restEndsAt ?? null, item = workout?.exercises[workout.index]
   const show = () => {
     const left = Math.max(0, Math.ceil((end! - Date.now()) / 1000))
-    $('#workout-time').textContent = end === null ? '' : `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`
+    if (end !== null) train.countdown(left, item!.restSeconds)
+    // The tab carries the session, so it stays in view from every tab.
+    $('#train-label').textContent = !workout ? 'Train' : !item ? 'Finished' : end !== null ? `Rest ${left / 60 | 0}:${String(left % 60).padStart(2, '0')}` : `Set ${Math.min(workout.set + 1, item.sets)}/${item.sets}`
   }
   show()
+  // Without the seconds, or a screen reader would hear the name change all the time.
+  const name = !workout ? 'Train' : `Train, ${!item ? 'finished' : end !== null ? 'resting' : `set ${Math.min(workout.set + 1, item.sets)} of ${item.sets}`}`
+  if (trainTab.ariaLabel !== name) trainTab.ariaLabel = name
   if (end !== null) restTimer = setInterval(() => {
     if (Date.now() < end) return show()
     navigator.vibrate?.(300)
-    setWorkout(tickWorkout(saved.workout!, Date.now()), true)
+    if (saved.settings.sound) restCue()
+    updateWorkout(w => w && tickWorkout(w, Date.now()), true)
   }, 250)
 }
 // The screen stays on during a session. The browser drops the lock when the page hides, so it is asked for again.
@@ -394,20 +465,6 @@ async function keepAwake() {
   }
 }
 document.addEventListener('visibilitychange', keepAwake)
-$('#workout-prev').onclick = () => setWorkout(move(saved.workout!, -1))
-$('#workout-next').onclick = () => setWorkout(move(saved.workout!, 1))
-$('#workout-done').onkeydown = e => { if (e.repeat) e.preventDefault() } // a held key must not log set after set
-$('#workout-done').onclick = e => {
-  const workout = saved.workout! // the button only shows during a workout
-  if (e.detail > 1) return // a double tap would log the set and skip its rest
-  if (workout.restEndsAt === null && Date.now() - restOver < 500) return // aimed at Skip rest as the rest ran out
-  if (isComplete(workout)) {
-    setWorkout(null)
-    showMyPlan()
-  } else setWorkout(workout.restEndsAt === null ? logSet(workout, Date.now()) : endRest(workout))
-}
-$('#workout-exit').onclick = () => { if (mayEndWorkout()) setWorkout(null) }
-$('#plan-open').onclick = () => onceLoaded(showMyPlan)
 // select() toggles a selected muscle off, which also drops the filter.
 $('#muscle').onclick = () => { selected = muscle; select(muscle); areaButton().focus() }
 $('#equip').onclick = () => { setGear(''); areaButton().focus() }
@@ -439,6 +496,7 @@ function choose(id: string, run = true, nav?: 'push' | 'replace') {
   active = id
   area = exercises[id].area
   demo = true
+  overview = null
   muscular()
   deselect()
   const at = ids.indexOf(id)
@@ -467,13 +525,16 @@ function choose(id: string, run = true, nav?: 'push' | 'replace') {
 }
 addEventListener('popstate', () => {
   const id = idFromHash(location.hash)
-  if (!id) history.replaceState(null, '', '#' + active)
-  else if (id !== active && model) choose(id, !reduced)
+  if (!id) goTo('train') // the Train tab has no link of its own
+  else if (model && (id !== active || overview)) {
+    choose(id, !reduced)
+    if (state.tab === 'train') goTo('details')
+  }
 })
 function step(direction: number) {
   const workout = saved.workout
-  if (workout && !isComplete(workout)) { // a swipe never finishes a workout
-    if (direction < 0 || workout.index < workout.exercises.length - 1) setWorkout(move(workout, direction))
+  if (workout && !isComplete(workout) && active === workoutId(workout)) { // not while browsing another exercise; a swipe never finishes a workout
+    if (direction < 0 || workout.index < workout.exercises.length - 1) updateWorkout(w => w && move(w, direction))
     return
   }
   if (model && ids.length) pick(ids[ids.includes(active) ? (ids.indexOf(active) + direction + ids.length) % ids.length : 0], 'replace')
@@ -512,17 +573,23 @@ function tick(now: number) {
     seek(1)
     return pause()
   }
+  if (next >= 1 && session() === 'active' && ++laps >= 6) { // enough to copy the movement; the battery has to last the session
+    seek(0)
+    return pause()
+  }
   seek(next % 1)
   frame = requestAnimationFrame(tick)
 }
 function begin() {
   if (demo) return
   demo = true
+  overview = null
   deselect()
   viewer!.view('demo', active, clips[active])
 }
 function start() {
   if (lost) return
+  laps = 0
   if (selected) deselect()
   begin()
   seek(progress === 1 ? 0 : progress)
@@ -611,20 +678,37 @@ async function setBody(next: Body) {
 }
 bodies.addEventListener('valuechange', e => setBody(e.detail.value as Body))
 $<UI['ui-menu']>('#more').addEventListener('action', e => {
-  const action = { in:() => viewer!.zoom(1.25), out:() => viewer!.zoom(.8), reset:() => { selected = null; reset() }, copy:copyLink, help:() => { $<UI['ui-dialog']>('#about').open = true } }[e.detail.value]
-  if (e.detail.value === 'plan') onceLoaded(showMyPlan)
-  else if (e.detail.value === 'profile') onceLoaded(editProfile)
-  else if (e.detail.value === 'reset-profile') onceLoaded(resetProfile)
-  else action?.()
+  const action = { plan:() => onceLoaded(showMyPlan), profile:() => onceLoaded(editProfile), copy:copyLink,
+    settings:() => { settings.render(); $<UI['ui-dialog']>('#settings').open = true }, help:() => { $<UI['ui-dialog']>('#about').open = true } }[e.detail.value]
+  action?.()
 })
+$('#zoom-in').onclick = () => viewer?.zoom(1.25)
+$('#zoom-out').onclick = () => viewer?.zoom(.8)
+$('#reset').onclick = () => { selected = null; reset() }
+const settings = initSettings({
+  get:() => ({ ...saved, area, gear, recent }),
+  set:change => {
+    saved = { ...saved, settings:{ ...saved.settings, ...change } }
+    persist({ settings:saved.settings })
+    applyTheme(saved.settings.theme)
+    paintTrain()
+  },
+  restore:next => {
+    const done = saveState(next)
+    if (done) location.reload()
+    return done
+  },
+  resetProfile:() => { $<UI['ui-dialog']>('#settings').open = false; onceLoaded(resetProfile) },
+  message:text => { toast(text) },
+})
+applyTheme(saved.settings.theme)
 function applyProfile(profile: Profile) {
   saved = { ...saved, profile, draft:null }
   gear = profile.gear
   picker.value = gear || 'all'
   const focus = profile.focus.length ? recommend(profile, exercises).defaultArea : null
   const fits = (id: string) => exercises[id].area === focus && (!gear || exercises[id].equipment.includes(gear))
-  const running = saved.workout && !isComplete(saved.workout)
-  const next = !focus || running || fits(active) ? active : recent.find(fits) ?? firstInArea(focus, gear)
+  const next = !focus || session() === 'active' || fits(active) ? active : recent.find(fits) ?? firstInArea(focus, gear)
   if (focus) {
     area = tab = focus
     muscle = null
@@ -632,14 +716,15 @@ function applyProfile(profile: Profile) {
   }
   if (profile.body !== wantedBody) setBody(profile.body)
   else if (profile.body === body) saved = { ...saved, body }
+  active = next
   renderList()
   fill()
-  if (next !== active) choose(next, false, 'replace')
-  else if (focus) areaButton().scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  showExercise()
   persist({ profile, draft:null, gear, ...(profile.body === body && { body }) }) // a pending body saves itself once it has loaded
+  goTo('train')
 }
-$<UI['ui-menu-checkbox-item']>('[value=labels]').addEventListener('checkedchange', e => { labels = e.detail.value; repaint() })
-$<UI['ui-menu-checkbox-item']>('[value=pan]').addEventListener('checkedchange', e => viewer?.pan(e.detail.value))
+$<HTMLInputElement>('#labels').onchange = e => { labels = (e.target as HTMLInputElement).checked; repaint() }
+$<HTMLInputElement>('#pan').onchange = e => viewer?.pan((e.target as HTMLInputElement).checked)
 
 // Search. The field lives in the full-height filter row; the button in the chip row raises the sheet
 // and focuses it. The list holds only the best matches.
@@ -652,7 +737,8 @@ function fill(text = field.value) {
     : recent.filter(id => pool.includes(id))
   box.items = best.slice(0, 20).map(id => ({ value: id, label: exercises[id].name }))
 }
-$('#find').onclick = () => {
+function search() {
+  if (state.tab !== 'list') goTo('list')
   if (!wide.matches) {
     drawer.snapPoint = 1
     cover(1)
@@ -660,6 +746,13 @@ $('#find').onclick = () => {
   field.focus() // inside the tap, so phones raise the keyboard
   fill()
 }
+$('#find').onclick = search
+bindKeys({
+  toggle:() => { if (!overview && !play.disabled) play.click() },
+  step:direction => { if (!overview) step(direction) },
+  view:name => { views.value = name; look(name) },
+  search,
+})
 box.addEventListener('querychange', e => fill(e.detail.value))
 box.addEventListener('valuechange', e => {
   if (!e.detail.value) return
@@ -686,14 +779,16 @@ async function copyLink() {
 // Tell the viewer how much of the stage the sheet covers.
 function cover(point: NonNullable<typeof drawer.snapPoint> = drawer.snapPoint ?? .5) {
   const seen = Math.min(parseFloat(point as string) * (String(point).endsWith('px') ? 1 : innerHeight), sheetHeight)
-  const px = wide.matches ? 0 : seen
+  const px = wide.matches ? 0 : seen, full = wide.matches || point === 1
+  state.snap = full ? 'full' : String(point).endsWith('px') ? 'low' : 'half'
+  if (full && !wide.matches && playing) pause() // hidden behind the sheet
   root.setProperty('--seen', seen + 'px')
   stage.style.setProperty('--inset', px + 'px')
-  viewer?.inset(px + Math.max(62, $('#workout').offsetHeight + 16)) // The view buttons, or the taller workout bar, sit above the sheet.
-  $('ui-tabs').inert = !wide.matches && String(point).endsWith('px')
+  viewer?.inset(px + 62) // the view buttons sit above the sheet
+  for (const panel of tabs.querySelectorAll<HTMLElement>('ui-tabs-panel')) panel.inert = state.snap === 'low'
   // The search field and equipment picker need the room of the full sheet or the side panel.
-  $('#filters').hidden = !(wide.matches || point === 1)
-  $('#find').hidden = !$('#filters').hidden
+  $('#filters').hidden = !full
+  $('#find').hidden = full
 }
 // Programmatic moves fire no snappointchange.
 function lower() {
@@ -711,8 +806,10 @@ function failed(error: unknown, text: string) {
   return toast(text, { duration: Infinity, action: { label: 'Retry', onAction: () => location.reload() } })
 }
 async function init() {
+  state.tab = linked ? 'details' : 'train'
+  tabs.value = state.tab
   renderList()
-  paintWorkout()
+  updateWorkout(w => w && tickWorkout(w, Date.now()), true) // a rest may have ended while the app was closed; this also paints the tab
   try {
     viewer = createViewer(select, view => { views.value = ['front', 'side', 'back'].includes(view!) ? view! : null })
     cover()
@@ -721,8 +818,8 @@ async function init() {
   }
   // These controls work while the imports load, before their listeners exist.
   loop = $<UI['ui-toggle']>('#loop').pressed === true
-  labels = $('[value=labels]').getAttribute('aria-checked') !== 'false'
-  viewer.pan($('[value=pan]').getAttribute('aria-checked') === 'true')
+  labels = $<HTMLInputElement>('#labels').checked
+  viewer.pan($<HTMLInputElement>('#pan').checked)
   // Added after createViewer, so three.js has restored its GPU state before the redraw.
   $('canvas').addEventListener('webglcontextrestored', () => {
     toast.dismiss(lost)
@@ -741,10 +838,13 @@ async function init() {
     viewer!.attach(model, body)
     layers.disabled = bodies.disabled = play.disabled = scrub.disabled = false
     bodies.value = body
-    $<HTMLButtonElement>('#prev').disabled = $<HTMLButtonElement>('#next').disabled = !ids.length
-    choose(linked ?? workoutId(saved.workout) ?? active, !reduced, 'replace') // the workout may have moved on while loading
-    if (completedFirstSetup && !openedOnLink) showMyPlan()
-    saveOffline()
+    stepButtons()
+    if (state.tab === 'train') {
+      showExercise()
+      paintTrain()
+      matchStage()
+    } else choose(linked ?? active, !reduced, 'replace')
+    startOffline({ offer:apply => { applyUpdate = apply; offerUpdate() }, images:() => [...results.querySelectorAll('img')].filter(img => img.naturalWidth).map(img => img.src) })
   } catch (error) {
     failed(error, 'Anatomy failed to load.')
   }
@@ -755,27 +855,15 @@ $('canvas').addEventListener('webglcontextlost', () => {
 })
 init()
 
-// Saves the app for offline use once it has loaded. The first pictures were fetched before that, so ask for them again.
-// Blocked site data makes these APIs throw; none of it may reach the caller.
-async function saveOffline() {
-  if (!import.meta.env.PROD) return
-  try {
-    const worker = navigator.serviceWorker
-    if (!worker) return
-    worker.oncontrollerchange = () => {
-      for (const { src, naturalWidth } of results.querySelectorAll('img')) if (naturalWidth) fetch(src).catch(() => {})
-      for (const { name } of performance.getEntriesByType('resource')) if (/\/models\/[\w-]+\.glb$/.test(name)) fetch(name).catch(() => {}) // models are no longer precached
-    }
-    // A first visit may end before the worker takes over. Its install copies models from any ironatomy- cache.
-    if (!worker.controller) try {
-      const seen = new Set(performance.getEntriesByType('resource').map(entry => entry.name).filter(name => /\/models\/[\w-]+\.glb$/.test(name)))
-      const cache = await caches.open('ironatomy-first')
-      await Promise.all([...seen].map(url => cache.add(url).catch(console.warn))) // one by one: a model that failed must not drop the rest
-    } catch (error) {
-      console.warn(error)
-    }
-    await worker.register('./sw.js')
-  } catch (error) {
-    console.warn(error)
+// Never during a workout: the page reloads.
+function offerUpdate() {
+  const busy = session() === 'active'
+  if (busy && updateToast) {
+    toast.dismiss(updateToast)
+    updateToast = undefined
   }
+  if (applyUpdate && !busy) updateToast ??= toast('A new version is ready.', { duration: Infinity, action: { label: 'Update', onAction() {
+    adopt() // another tab may have started a workout
+    if (session() !== 'active') applyUpdate!()
+  } } })
 }

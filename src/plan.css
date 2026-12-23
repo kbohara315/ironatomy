@@ -1,30 +1,46 @@
 .plan-dialog { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: auto; padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); border: 0; background: transparent; overflow: hidden }
-.plan-dialog::backdrop { background: #1216219c }
-.plan-panel { display: flex; flex-direction: column; width: min(680px, 100%); height: 100%; max-height: 100%; min-height: 0; margin: auto; overflow: hidden; padding: clamp(14px, 4vw, 28px); border: 1px solid var(--line); border-radius: 22px; background: white; box-shadow: var(--shadow); font-size: 16px; line-height: 1.45 }
+.plan-dialog::backdrop { background: var(--scrim) }
+.plan-panel { --pad: clamp(14px, 4vw, 28px); display: flex; flex-direction: column; width: min(680px, 100%); height: 100%; max-height: 100%; min-height: 0; margin: auto; overflow: hidden; padding: var(--pad); border-radius: 22px; background: var(--bg); color: var(--ink); box-shadow: var(--shadow); font-size: 16px; line-height: 1.45 }
 .plan-header, .plan-footer { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px }
-.plan-header h1 { font: 800 clamp(23px, 5vw, 30px)/1.2 var(--display); letter-spacing: -.7px }
-.plan-header p, .plan-area { color: var(--muted); font-size: 14px }
-.plan-panel button { min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 11px; background: white; font-weight: 650 }
-.plan-tabs { display: flex; flex: none; gap: 6px; overflow-x: auto; padding: 12px 0 4px; scrollbar-width: thin }
-.plan-tab { flex: 0 0 auto; }
-.plan-tab[aria-selected="true"] { color: var(--accent-ink); border-color: #f3b9a8; background: var(--tint) }
-.plan-content { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 8px 2px }
-.plan-duration { font-weight: 700 }
-.plan-note { color: var(--muted); font-size: 14px }
-.plan-cards { display: grid; gap: 10px; margin-top: 10px; padding-left: 28px }
-.plan-cards > li { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); min-width: 0 }
-.plan-cards img { float: right; width: 72px; height: 72px; margin: 0 0 6px 8px; object-fit: contain }
-.plan-cards h2 { margin: 0 0 2px; font: 750 17px/1.3 var(--display) }
-.plan-rx { margin-top: 8px; font-weight: 700 }
-.plan-cards details { clear: both; margin-top: 8px }
-.plan-cards summary { padding: 10px 0; line-height: 24px; cursor: pointer; color: var(--accent-ink); font-weight: 650 }
-.plan-cards details ol { padding-left: 22px }
-.plan-cards details li { margin: 4px 0 }
-.plan-secondary { margin-top: 8px }
-.plan-warnings { margin: 14px 0; padding-left: 22px; color: #8f321b }
+.plan-header { align-items: flex-start }
+.plan-header h1 { margin: 0 0 2px; font: 800 clamp(24px, 5vw, 32px)/1.2 var(--display); letter-spacing: -.7px }
+.plan-header p, .plan-note, .plan-cards p { color: var(--muted); font-size: 14px }
+.plan-panel button { min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 11px; font-weight: 650 }
+.plan-panel :is(button, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: 11px }
+
+.plan-tabs { display: flex; flex: none; gap: 6px; overflow-x: auto; padding: 14px 0 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
+.plan-tabs .plan-tab { flex: 0 0 auto; color: var(--muted) }
+.plan-tabs .plan-tab[aria-selected=true] { color: var(--accent-ink); background: var(--tint); box-shadow: inset 0 0 0 1px var(--tint-line) }
+
+.plan-content { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; margin-inline: calc(var(--pad) * -1); padding: 8px var(--pad) 16px }
+.plan-duration { font: 750 17px/1.4 var(--display); letter-spacing: -.3px }
+.plan-cards { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; counter-reset: exercise }
+.plan-cards > li { display: grid; grid-template-columns: 84px minmax(0, 1fr); grid-template-rows: repeat(3, auto) 1fr; column-gap: 14px; padding: 12px 12px 4px; border-radius: var(--radius); background: var(--surface); counter-increment: exercise }
+.plan-cards img { grid-row: 1 / 5; width: 84px; height: 84px; border-radius: 10px; background: var(--thumb); object-fit: contain }
+.plan-cards h2 { margin: 0; font: 750 17px/1.3 var(--display); letter-spacing: -.3px; overflow-wrap: anywhere }
+.plan-cards h2::before { content: counter(exercise) '. '; color: var(--muted) }
+.plan-cards .plan-rx { margin-top: 4px; color: var(--ink); font: 800 21px/1.3 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -.5px }
+.plan-cards details { grid-column: 1 / -1; min-width: 0; margin-top: 4px }
+.plan-cards summary { width: fit-content; padding: 10px 0; line-height: 24px; cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 650 }
+.plan-cards details ol { margin: 0 0 12px; padding-left: 22px }
+.plan-cards details li { margin: 6px 0 }
+.plan-cards button { grid-column: 1 / -1; justify-self: end; color: var(--accent-ink); font-size: 14px }
+/* One row for both actions, unless large text needs the room. The steps open below it. */
+@media (min-width: 19em) {
+  .plan-cards :is(details, button) { grid-row: 5; margin-top: 4px }
+  .plan-cards button { align-self: start }
+}
+.plan-warnings { margin: 14px 0 0; padding: 12px 14px 12px 32px; border-radius: var(--radius); background: var(--tint); font-size: 15px }
 .plan-disclaimer { margin-top: 14px; color: var(--muted); font-size: 13px }
-.plan-footer { justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line) }
-.plan-primary { border-color: var(--accent)!important; background: var(--accent)!important; color: white }
-@media (max-width: 420px) { .plan-panel { padding: 12px 10px; border-radius: 18px } .plan-cards { padding-left: 22px } .plan-cards img { width: 56px; height: 56px } }
-@media (orientation: landscape) and (max-height: 520px) { .plan-panel { padding-block: 8px } .plan-tabs { padding-top: 6px } .plan-footer { margin-top: 4px; padding-top: 4px } }
+
+.plan-footer { padding-top: 12px }
+.plan-footer .plan-secondary { flex: none; color: var(--muted) }
+.plan-footer .plan-primary { flex: 1; min-height: 52px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font: 800 17px/1.2 var(--display) }
+.plan-footer .plan-primary:focus-visible { outline-color: var(--ink); outline-offset: 2px; border-radius: var(--radius) }
+@media (hover: hover) { .plan-footer .plan-primary:hover { background: color-mix(in oklab, var(--accent), var(--ink) 12%) } }
+
+@media (max-width: 420px) { .plan-panel { --pad: 12px; border-radius: 18px } .plan-cards > li { grid-template-columns: 68px minmax(0, 1fr); column-gap: 12px } .plan-cards img { width: 68px; height: 68px } }
+@media (orientation: landscape) and (max-height: 520px) { .plan-panel { padding-block: 8px } .plan-tabs { padding-top: 6px } .plan-content { padding-bottom: 8px } .plan-footer { padding-top: 6px } .plan-footer .plan-primary { min-height: 44px } }
 @media (prefers-reduced-motion: reduce) { .plan-panel *, .plan-dialog * { scroll-behavior: auto!important; transition: none!important; animation: none!important } }
+.plan-header > div { flex: 1; min-width: 0 }
+.plan-header button { color: var(--muted); white-space: nowrap }

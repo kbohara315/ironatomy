@@ -6,9 +6,10 @@ import { solve } from './solver.ts'
 import { createGear } from './props.ts'
 import { regions } from './catalog.ts'
 import { female } from './clips/female.ts'
-import type { Body, Clip, Exercise, Layer, Rig } from './types.ts'
+import type { Body, Clip, Exercise, Highlight, Layer, Rig } from './types.ts'
 
 type Skinned = T.SkinnedMesh<T.BufferGeometry, T.MeshStandardMaterial>
+type Shown = Partial<Exercise> & Partial<Highlight>
 export type Model = Awaited<ReturnType<typeof loadModel>>
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -181,9 +182,9 @@ export async function loadModel(assets?: T.Object3D[], body: Body = 'male') {
     exposed.push(fasciaIndex.getX(i),fasciaIndex.getX(i+1),fasciaIndex.getX(i+2))
   }
   const exposedIndex = new T.BufferAttribute(new (fasciaIndex.array.constructor as new (values: number[]) => T.TypedArray)(exposed),1)
-  let previousMode: Layer, previousExercise: Partial<Exercise> | null | undefined, previousSelected: string | null | undefined, previousHover: string | null | undefined, painted = false
+  let previousMode: Layer, previousExercise: Shown | null | undefined, previousSelected: string | null | undefined, previousHover: string | null | undefined, painted = false
   const isSculpt = (cell: number) => cell >= 420 && cell <= 433
-  function paint(mode: Layer, exercise?: Partial<Exercise> | null, selected?: string | null, hover?: string | null) {
+  function paint(mode: Layer, exercise?: Shown | null, selected?: string | null, hover?: string | null) {
     if (painted && previousMode === mode && previousExercise === exercise && previousSelected === selected && previousHover === hover) return
     const bonesOnly = mode === 'skeletal'
     if (bonesOnly && !skeletalBones) throw Error('Await model.need(mode) before painting Skeletal')
@@ -199,10 +200,17 @@ export async function loadModel(assets?: T.Object3D[], body: Body = 'male') {
     if (body === 'female') layers.top.visible = dressed
     layers.shell.visible = layers.muscles.visible = layers.connective.visible = !bonesOnly
     const colors: Record<string, number[]> = {}
-    for (const id of exercise?.primary ?? []) colors[id] = bonesOnly ? [252, 54, 30] : [191, 78, 62]
-    for (const id of exercise?.secondary ?? []) colors[id] = bonesOnly ? [255, 151, 43] : [220, 147, 64]
+    const flesh = [226, 199, 171], bone = [230, 222, 207], green = [0, 96, 48]
+    const heat = exercise?.heat
+    if (heat) {
+      // Even one set starts a quarter of the way to green, so it reads as darker as well as greener.
+      for (const [id, value] of Object.entries(heat)) if (value > 0) colors[id] = (bonesOnly ? bone : flesh).map((tone, i) => T.MathUtils.lerp(tone, green[i], .25 + .75 * Math.min(1, value)))
+    } else {
+      for (const id of exercise?.primary ?? []) colors[id] = bonesOnly ? [252, 54, 30] : [191, 78, 62]
+      for (const id of exercise?.secondary ?? []) colors[id] = bonesOnly ? [255, 151, 43] : [220, 147, 64]
+    }
     if (selected) {
-      for (const key of Object.keys(colors)) if (key !== selected) delete colors[key]
+      for (const key of Object.keys(colors)) if (heat || key !== selected) delete colors[key]
       colors[selected] ??= [255, 61, 28]
     }
     if (hover) colors[hover] = [255, 113, 72]
@@ -211,8 +219,8 @@ export async function loadModel(assets?: T.Object3D[], body: Body = 'male') {
     fascia.setIndex(nextIndex)
     for (let cell = 0; cell < 512; cell++) {
       const muscle = (cell >= 128 && cell < 384) || isSculpt(cell)
-      const ivory = muscle ? [226, 199, 171] : [242, 219, 190]
-      const neutral = bonesOnly ? [230, 222, 207] : [226, 204, 182]
+      const ivory = muscle ? flesh : [242, 219, 190]
+      const neutral = bonesOnly ? bone : [226, 204, 182]
       const color = colors[regions[cell]] ?? (muscular ? ivory : neutral)
       // The U coordinate encodes a structure and V encodes baked occlusion.
       const hidden = cell === 510 || muscular && colors.erector_spinae && regions[cell] === 'thoracolumbar_fascia'

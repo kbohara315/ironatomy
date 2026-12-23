@@ -1,5 +1,5 @@
-// The build replaces both placeholders. Each version is saved in full or not at all, and a new one waits
-// until every tab is closed, so a page never mixes two builds.
+// The build replaces both placeholders. Each version is saved in full or not at all, and a new one waits until every
+// tab is closed or the visitor accepts it, which reloads every tab (offline.ts), so a page never mixes two builds.
 const cacheName = 'ironatomy-__VERSION__'
 const files = ['__FILES__']
 
@@ -38,6 +38,10 @@ worker.addEventListener('install', event => event.waitUntil(caches.open(cacheNam
 worker.addEventListener('activate', event => event.waitUntil(caches.keys()
   .then(keys => Promise.all(keys.filter(key => key.startsWith('ironatomy-') && key !== cacheName).map(key => caches.delete(key))))
   .then(() => worker.clients.claim())))
+
+worker.addEventListener('message', event => {
+  if (event.data?.type === 'activate') worker.skipWaiting()
+})
 
 worker.addEventListener('fetch', event => {
   const { request } = event
