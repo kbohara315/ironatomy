@@ -2,12 +2,30 @@ import { defineConfig, transformWithOxc } from 'vite'
 import type { Rolldown } from 'vite'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
-import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 
 const run = promisify(execFile)
+// Every file the fits script loads, found by following its relative imports, so the list cannot go stale.
+async function fitInputs(file = resolve('tools/fits.ts'), found = new Set<string>()) {
+  if (found.has(file)) return found
+  found.add(file)
+  if (file.endsWith('.ts')) for (const [,path] of (await readFile(file,'utf8')).matchAll(/^(?:import|export) (?!type ).*from '(\..+?)'/gm)) await fitInputs(resolve(dirname(file),path),found)
+  return found
+}
+const hashFiles = async (files: string[]) => {
+  const hash = createHash('sha256').update(process.version)
+  for (const file of files) hash.update(file).update(await readFile(file))
+  return hash.digest('hex')
+}
+
 export default defineConfig({
+  // three.js rarely changes. In its own files, an app update does not download it again.
+  build:{ rolldownOptions:{ output:{ codeSplitting:{ groups:[
+    { name:'three-core', test:/[\\/]three\.core\.js$/ },
+    { name:'three', test:/node_modules[\\/]three[\\/]/ },
+  ] } } } },
   plugins:[{
     name:'version-service-worker',
     apply:'build',
@@ -36,11 +54,18 @@ export default defineConfig({
     resolveId(id) { if (id === 'virtual:exercise-fits') return '\0'+id },
     async load(id) {
       if (id !== '\0virtual:exercise-fits') return
-      for (const file of [...(await readdir('src/clips')).filter(f => f.endsWith('.ts')).map(f => 'src/clips/'+f),
-        'src/model.ts','src/solver.ts','src/props.ts','src/fit.ts','src/motion.ts','tools/fits.ts','public/models/anatomy.glb','public/models/shorts.glb','public/models/female.glb']) this.addWatchFile(resolve(file))
-      const { stdout } = await run(process.execPath,['tools/fits.ts'],{ maxBuffer:8*1024*1024 })
+      const files = [...await fitInputs(),...['public/models/anatomy.glb','public/models/shorts.glb','public/models/female.glb','node_modules/three/package.json'].map(file => resolve(file))]
+      for (const file of files) this.addWatchFile(file)
+      // The script takes seconds, so its answer is kept until an input changes. A missing or broken cache means running it again.
+      const cache = resolve('node_modules/.cache/ironatomy/fits.json'), key = await hashFiles(files)
+      let fits = await readFile(cache,'utf8').then(JSON.parse).then(saved => saved.key === key ? saved.fits : undefined).catch(() => {})
+      if (!fits) {
+        fits = JSON.parse((await run(process.execPath,['tools/fits.ts'],{ maxBuffer:8*1024*1024 })).stdout)
+        // An input edited during the run would file the new answer under the old key.
+        if (await hashFiles(files) === key) await mkdir(dirname(cache),{ recursive:true }).then(() => writeFile(cache,JSON.stringify({ key, fits }))).catch(() => {})
+      }
       // Millimetres are plenty for camera framing, and the shorter numbers save 15 kB gzipped.
-      return 'export default '+JSON.stringify(JSON.parse(stdout),(key,value) => typeof value === 'number' ? Math.round(value*1000)/1000 : value)
+      return 'export default '+JSON.stringify(fits,(key,value) => typeof value === 'number' ? Math.round(value*1000)/1000 : value)
     },
   }],
 })
