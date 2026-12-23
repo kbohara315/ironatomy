@@ -14,8 +14,8 @@
 <label><input type="checkbox"> Compare with male</label>
 <script type="module">
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-  import { loadModel } from '/src/model.js'
-  import { studio } from '/src/studio.js'
+  import { loadModel } from '/src/model.ts'
+  import { studio } from '/src/studio.ts'
 
   const { renderer, scene, camera } = studio(document.querySelector('canvas'))
   const [female,male] = await Promise.all([loadModel(undefined,'female'),loadModel()])

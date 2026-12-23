@@ -13,7 +13,7 @@
   <meta property="og:title" content="Ironatomy — Interactive muscle atlas">
   <meta property="og:description" content="See which muscles each exercise works on a 3D body, and follow a weekly workout plan.">
   <script>
-    // A returning visitor's body downloads alongside the app instead of after it. The request mode matches the loader in src/model.js.
+    // A returning visitor's body downloads alongside the app instead of after it. The request mode matches the loader in src/model.ts.
     try {
       const saved = JSON.parse(localStorage.ironatomy)
       if (saved.version ? saved.profile && !saved.draft : saved.body) for (const name of saved.body === 'female' ? ['female'] : ['anatomy','shorts'])
@@ -172,6 +172,6 @@
     </template>
   </ui-toast-region>
   <div id="inset" aria-hidden="true"></div>
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
